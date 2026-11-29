@@ -394,10 +394,7 @@ def note_rate(request, pk):
 @verified_required
 def note_appeal(request, pk):
     note = get_object_or_404(Note, pk=pk)
-    if note.owner_id != request.user.id and not request.user.is_superuser:
-        raise PermissionDenied("You can only appeal your own notes.")
-    if note.status != Note.Status.REJECTED:
-        raise PermissionDenied("Only rejected notes can be appealed.")
+    raise PermissionDenied("Rejected notes cannot be updated or appealed/resubmitted.")
 
     if NoteAppeal.objects.filter(note=note, status=NoteAppeal.Status.OPEN).exists():
         messages.info(request, "An appeal is already pending review for this note.")

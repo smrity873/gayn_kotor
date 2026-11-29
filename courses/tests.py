@@ -150,12 +150,20 @@ class SellerAuthorizationTests(TestCase):
             email_verified_at=None,
         )
 
+    @override_settings(REQUIRE_EMAIL_VERIFICATION=True)
     def test_can_sell_helper_matrix(self):
         """PRD 7.4: Verified email plus lecturer or approved batch member."""
         self.assertTrue(can_sell(self.lecturer))
         self.assertTrue(can_sell(self.approved_student))
         self.assertFalse(can_sell(self.unapproved_student))
         self.assertFalse(can_sell(self.unverified_lecturer))
+
+    @override_settings(REQUIRE_EMAIL_VERIFICATION=False)
+    def test_can_sell_when_verification_optional(self):
+        """When email verification is optional, unverified lecturer or approved student can sell."""
+        self.assertTrue(can_sell(self.unverified_lecturer))
+        self.assertTrue(can_sell(self.approved_student))
+        self.assertFalse(can_sell(self.unapproved_student))
 
     def test_unauthorized_user_cannot_create_course(self):
         client = Client()

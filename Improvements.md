@@ -1,30 +1,24 @@
-## Gayn Kator — Project Improvement & Feature List
+## Gayn Kator — Additional UI/UX Improvements
 
-### 1. User Profile & Authentication
-* **Profile Picture Management:** Implement full CRUD (Create, Read, Update, Delete) functionality for user profile pictures. Store the uploaded images in **AWS S3** and save the generated image URLs in the database.
+### 1. Branding & Assets
 
-### 2. Notes Module & Functionality
-* **Semester Count Fix:** Update the semester dropdown/filter list to display **8 semesters** instead of 12.
-* **Note Preview Images:** Add support for note preview images and ensure they are properly rendered and visible on note cards/pages.
-* **Role-Based Edit & Delete Permissions:**
-* **Edit Option:** Restrict editing access so only the **original creator/owner** of the note can edit it.
-* **Delete Option:** Restrict deletion access so **only teachers** can delete notes.
-* **Functional Review & Rating System:** Make the review section interactive so users can submit both written reviews and ratings for notes.
+- **Transparent Logo & Favicon:** Remove the background from both the main logo and the favicon so they blend cleanly into the header and browser tab.
+- **Footer Logo:** Add the actual project logo to the footer section.
 
-### 3. Skill Swap Feature
-* **Session Link System:** Implement a system to share, or manage google meet session links for Skill Swap sessions.
+---
 
-### 4. UI/UX & Icon Improvements
-* **Landing Page Redesign:**
-* Retain and properly structure the **Navbar** and **Hero Banner**.
-* Replace the current **Logo** with the updated version.
-* Add an **animation** right above the *"Popular Study Notes"* section.
-* **Notes Page Icons:**
-* Replace the dropdown down-arrow icon (`v`) on the Notes page.
-* Add a proper icon alongside the *"All Note"* text instead of plain text alone.
-* **Upload Note Icon:** Replace the current *"Upload Note"* icon with a more professional icon.
-* **Nut Hallow Section *(Marked as Skip)*:** Update the section's icon and overall UI *(noted as skipped/deferred for now)*.
+### 2. Home / Hero Section Redesign
 
-### 5. Pending Design Assets (To Be Provided)
-* **Logo:** The updated project logo will also be provided.
-* **Favicon:** The updated project favicon will also be provided.
+- **Visual & Layout Upgrade:** Make the Hero section more visually engaging by implementing a **two-column layout**, **animated cards**, **sliders**, and other dynamic UI elements.
+
+---
+
+### 3. Empty State Handling
+
+- **"Notes Not Found" UI:** Design and display a clean, user-friendly empty state message/component whenever no notes are found, preventing a broken or awkward layout.
+
+---
+
+### 4. Site-Wide Icon Standardization
+
+- **Replace Emojis & Custom SVGs:** Replace all emojis and inconsistent inline/custom SVG icons across the entire website with proper, standardized icons from an icon library (such as **Font Awesome** or a consistent alternative)—specifically updating sections like **"Three Ways to Grow"**.

@@ -28,9 +28,11 @@ class InsufficientCreditsError(ValueError):
 
 
 def is_user_verified(user):
-    """Checks if a user is email-verified."""
+    """Checks if a user is email-verified or if email verification is optional."""
     if not user or not user.is_authenticated:
         return False
+    if not getattr(settings, "REQUIRE_EMAIL_VERIFICATION", False):
+        return True
     return bool(user.is_superuser or user.is_staff or user.email_verified_at or user.is_email_verified)
 
 

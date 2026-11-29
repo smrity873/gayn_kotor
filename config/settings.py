@@ -287,6 +287,7 @@ NOTE_UNVERIFIED_REWARD_DOWNLOADS = int(os.getenv("NOTE_UNVERIFIED_REWARD_DOWNLOA
 NOTE_MAX_UPLOAD_MB = int(os.getenv("NOTE_MAX_UPLOAD_MB", "20"))
 SITE_NAME = os.getenv("SITE_NAME", "Gayn Kotor")
 SIGNUP_BONUS = int(os.getenv("SIGNUP_BONUS", "30"))
+REQUIRE_EMAIL_VERIFICATION = os.getenv("REQUIRE_EMAIL_VERIFICATION", "False").lower() in ("true", "1", "yes")
 ALLOWED_EMAIL_DOMAINS = [d.strip().lower() for d in os.getenv("ALLOWED_EMAIL_DOMAINS", "").split(",") if d.strip()]
 
 

@@ -114,6 +114,7 @@ class Phase1AccountsTests(TestCase):
         self.assertRedirects(resp2, reverse("core:home"))
         self.assertEqual(len(mail.outbox), 1)
 
+    @override_settings(REQUIRE_EMAIL_VERIFICATION=True)
     def test_verified_required_gate(self):
         unverified_student = make_student(batch=self.batch_a, email_verified_at=None, is_email_verified=False)
         self.client.force_login(unverified_student)
@@ -133,6 +134,67 @@ class Phase1AccountsTests(TestCase):
         # Rate is blocked
         rate_resp = self.client.post(reverse("notes:rate", args=[999]))
         self.assertRedirects(rate_resp, reverse("core:home"))
+
+    @override_settings(REQUIRE_EMAIL_VERIFICATION=False)
+    def test_verified_required_gate_bypassed_when_optional(self):
+        unverified_student = make_student(batch=self.batch_a, email_verified_at=None, is_email_verified=False)
+        self.client.force_login(unverified_student)
+
+        # Browsing notes list is allowed
+        list_resp = self.client.get(reverse("notes:list"))
+        self.assertEqual(list_resp.status_code, 200)
+
+        # Upload is accessible (not redirected to core:home by verified_required)
+        upload_resp = self.client.get(reverse("notes:upload"))
+        self.assertEqual(upload_resp.status_code, 200)
+
+    @override_settings(REQUIRE_EMAIL_VERIFICATION=False)
+    def test_signup_view_optional_verification_grants_nuts_and_logs_in(self):
+        post_data = {
+            "first_name": "Tariq",
+            "last_name": "Islam",
+            "username": "tariq_new",
+            "email": "tariq@example.com",
+            "role": User.Role.STUDENT,
+            "id_number": "100000000000099",
+            "batch": self.batch_a.pk,
+            "password1": "SecurePass123!",
+            "password2": "SecurePass123!",
+        }
+        resp = self.client.post(reverse("accounts:signup"), data=post_data)
+        self.assertRedirects(resp, reverse("core:home"))
+
+        new_user = User.objects.get(username="tariq_new")
+        self.assertEqual(get_balance(new_user), 30)
+        self.assertEqual(
+            CreditLedger.objects.filter(user=new_user, reason=CreditLedger.Reason.SIGNUP_BONUS).count(),
+            1,
+        )
+        # Check that user is logged in
+        self.assertEqual(str(self.client.session.get("_auth_user_id")), str(new_user.pk))
+        # Email is still sent out
+        self.assertEqual(len(mail.outbox), 1)
+
+    @override_settings(REQUIRE_EMAIL_VERIFICATION=True)
+    def test_signup_view_strict_verification_gives_zero_credits_and_no_login(self):
+        post_data = {
+            "first_name": "Salim",
+            "last_name": "Khan",
+            "username": "salim_strict",
+            "email": "salim@example.com",
+            "role": User.Role.STUDENT,
+            "id_number": "100000000000098",
+            "batch": self.batch_a.pk,
+            "password1": "SecurePass123!",
+            "password2": "SecurePass123!",
+        }
+        resp = self.client.post(reverse("accounts:signup"), data=post_data)
+        self.assertRedirects(resp, reverse("core:home"))
+
+        new_user = User.objects.get(username="salim_strict")
+        self.assertEqual(get_balance(new_user), 0)
+        self.assertIsNone(self.client.session.get("_auth_user_id"))
+        self.assertEqual(len(mail.outbox), 1)
 
     @override_settings(ALLOWED_EMAIL_DOMAINS=["campus.edu"])
     def test_domain_rule(self):

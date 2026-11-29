@@ -25,6 +25,23 @@
         }
     }
 
+    @media (max-width: 480px) {
+        #game-container {
+            height: 320px;
+            min-height: 280px;
+        }
+        .game-hud-controls {
+            right: 10px;
+            bottom: 10px;
+            gap: 6px;
+        }
+        .hud-btn {
+            padding: 6px 10px;
+            font-size: 11px;
+            gap: 4px;
+        }
+    }
+
     /* Top Controls Bar inside Game Canvas */
     .game-hud-controls {
         position: absolute;
@@ -493,8 +510,8 @@
             <p class="text-xs font-bold uppercase tracking-widest text-emerald-300">
                 Your Balance
             </p>
-            <p class="mt-2 text-6xl font-extrabold text-amber-300 drop-shadow">
-                🌰 <span id="balance-counter-desktop" data-balance="{{ balance|default:0 }}">0</span>
+            <p class="mt-2 text-6xl font-extrabold text-amber-300 drop-shadow flex items-center justify-center gap-3">
+                <i class="fa-solid fa-coins text-5xl"></i> <span id="balance-counter-desktop" data-balance="{{ balance|default:0 }}">0</span>
             </p>
             <p class="mt-2 text-sm text-emerald-100 font-medium">
                 nuts stored in hollow
@@ -516,11 +533,11 @@
         <div class="game-hud-controls">
             <!-- Audio FX Toggle -->
             <button id="toggle-sound-btn" type="button" class="hud-btn" aria-label="Toggle game audio sound effects">
-                <span id="sound-icon">🔊</span> <span id="sound-label" class="hidden sm:inline">Sound</span>
+                <span id="sound-icon"><i class="fa-solid fa-volume-high"></i></span> <span id="sound-label" class="hidden sm:inline">Sound</span>
             </button>
             <!-- Replay Button -->
             <button id="replay-animation" type="button" class="hud-btn" aria-label="Replay recent credit animation">
-                <span>↺</span> <span>Replay</span>
+                <i class="fa-solid fa-rotate-right"></i> <span>Replay</span>
             </button>
         </div>
     </div>
@@ -530,8 +547,8 @@
         <p class="text-xs font-bold uppercase tracking-widest text-emerald-300">
             Your Balance
         </p>
-        <p class="mt-2 text-5xl font-extrabold text-amber-300 drop-shadow">
-            🌰 <span id="balance-counter-mobile" data-balance="{{ balance|default:0 }}">0</span>
+        <p class="mt-2 text-5xl font-extrabold text-amber-300 drop-shadow flex items-center justify-center gap-2">
+            <i class="fa-solid fa-coins text-4xl"></i> <span id="balance-counter-mobile" data-balance="{{ balance|default:0 }}">0</span>
         </p>
         <p class="mt-1 text-sm text-emerald-100">
             nuts stored in your hollow
@@ -581,12 +598,12 @@
             </div>
 
             {% if e.amount > 0 %}
-            <span class="shrink-0 font-bold text-green-600 dark:text-green-400">
-                +{{ e.amount }} 🌰
+            <span class="shrink-0 font-bold text-green-600 dark:text-green-400 flex items-center gap-1">
+                +{{ e.amount }} <i class="fa-solid fa-coins text-amber-500 text-xs"></i>
             </span>
             {% else %}
-            <span class="shrink-0 font-bold text-red-500 dark:text-red-400">
-                {{ e.amount }} 🌰
+            <span class="shrink-0 font-bold text-red-500 dark:text-red-400 flex items-center gap-1">
+                {{ e.amount }} <i class="fa-solid fa-coins text-amber-500 text-xs"></i>
             </span>
             {% endif %}
         </div>
@@ -670,7 +687,7 @@
 
     function updateSoundButton() {
         if (!soundIcon) return;
-        soundIcon.textContent = soundEnabled ? "🔊" : "🔇";
+        soundIcon.innerHTML = soundEnabled ? '<i class="fa-solid fa-volume-high"></i>' : '<i class="fa-solid fa-volume-xmark"></i>';
         if (soundLabel) soundLabel.textContent = soundEnabled ? "Sound" : "Muted";
     }
     updateSoundButton();

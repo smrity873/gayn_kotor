@@ -1,6 +1,6 @@
 {% load static %}
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="overflow-x-hidden">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -22,6 +22,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha512-DTOQO9RWCH3ppGqcWaEA1BIZOC6xxalwEsw9c2QQeAIftl+Vegovlnee1c9QX4TctnWMn13TZye+giMm8e2LwA==" crossorigin="anonymous" referrerpolicy="no-referrer" />
+
 
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
@@ -91,18 +93,25 @@
             box-shadow: 0 0 10px rgba(16, 185, 129, 0.6);
             pointer-events: none;
         }
+
+        /* Mobile viewport & overflow containment */
+        html, body {
+            max-width: 100%;
+            overflow-x: hidden;
+            -webkit-text-size-adjust: 100%;
+        }
     </style>
 </head>
 
-<body class="min-h-screen bg-canvas dark:bg-canvas-dark text-green-950 dark:text-green-50 font-sans antialiased">
+<body class="min-h-screen bg-canvas dark:bg-canvas-dark text-green-950 dark:text-green-50 font-sans antialiased overflow-x-hidden w-full max-w-full">
     <!-- Top Progress Bar -->
     <div id="top-loading-bar"></div>
 
     {% include "partials/navbar.html" %}
 
-    {% if user.is_authenticated and not user.is_verified %}
-    <div class="border-b border-amber-300 bg-amber-50 px-4 py-2.5 text-center text-sm text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/60 dark:text-amber-200">
-        <div class="mx-auto flex max-w-7xl items-center justify-center gap-2">
+    {% if REQUIRE_EMAIL_VERIFICATION and user.is_authenticated and not user.is_verified %}
+    <div class="border-b border-amber-300 bg-amber-50 px-3 py-2 text-center text-xs sm:text-sm text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/60 dark:text-amber-200">
+        <div class="mx-auto flex max-w-7xl flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2">
             <span>Please verify your email address (<strong>{{ user.email }}</strong>) to upload notes, unlock files, and earn rewards.</span>
             <a href="{% url 'accounts:resend_verification' %}" class="font-bold underline hover:text-amber-700 dark:hover:text-amber-100">Resend email</a>
         </div>

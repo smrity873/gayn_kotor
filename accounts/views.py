@@ -1,6 +1,6 @@
 from django.conf import settings
 from django.contrib import messages
-from django.contrib.auth import get_user_model
+from django.contrib.auth import get_user_model, login as auth_login
 from django.contrib.auth.decorators import login_required
 from django.views.decorators.http import require_POST
 from django.core.cache import cache
@@ -26,16 +26,25 @@ def signup(request):
             user = form.save()
             sent, verify_url = send_verification_email(user, request=request)
             if user.is_active:
-                if sent:
-                    msg = _("Account created successfully! We sent a verification link to your email.")
+                if not getattr(settings, "REQUIRE_EMAIL_VERIFICATION", False):
+                    grant_signup_bonus(user)
+                    auth_login(request, user)
+                    msg = _("Account created successfully! Welcome to Gayn Kotor! You received 30 welcome nuts.")
+                    if sent:
+                        msg += _(" An optional email verification link was sent to your inbox.")
                 else:
-                    msg = _("Account created! We attempted to send a verification email.")
-                if getattr(settings, "DEBUG", False):
+                    if sent:
+                        msg = _("Account created successfully! We sent a verification link to your email.")
+                    else:
+                        msg = _("Account created! We attempted to send a verification email.")
+                if getattr(settings, "DEBUG", False) and verify_url:
                     msg += f" [Dev Link: {verify_url}]"
                 messages.success(request, msg)
             else:
-                msg = _("Account created. A lecturer account must be approved by the admin before you can log in. A verification link has also been sent to your email.")
-                if getattr(settings, "DEBUG", False):
+                msg = _("Account created. A lecturer account must be approved by the admin before you can log in.")
+                if sent:
+                    msg += _(" An optional email verification link has also been sent.")
+                if getattr(settings, "DEBUG", False) and verify_url:
                     msg += f" [Dev Link: {verify_url}]"
                 messages.info(request, msg)
             return redirect("core:home")

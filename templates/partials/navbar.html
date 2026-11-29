@@ -1,10 +1,10 @@
 {% load static %}
 <header class="sticky top-0 z-50 border-b border-green-100 bg-white shadow-sm dark:border-green-900 dark:bg-green-950">
-  <nav class="mx-auto flex max-w-7xl items-center gap-3 px-4 py-3 sm:px-6">
+  <nav class="mx-auto flex max-w-7xl items-center gap-1.5 px-3 py-2 sm:gap-3 sm:px-6 sm:py-3">
 
     <!-- Logo -->
     <a href="{% url 'core:home' %}" class="flex shrink-0 items-center gap-2 group py-1">
-      <img src="{% static 'images/logo-banner.webp' %}" alt="{{ SITE_NAME }}" class="h-9 sm:h-10 w-auto object-contain transition duration-200 group-hover:scale-105">
+      <img src="{% static 'images/logo-banner.webp' %}" alt="{{ SITE_NAME }}" class="h-7 w-auto max-w-[110px] object-contain transition duration-200 group-hover:scale-105 xs:h-8 xs:max-w-[140px] sm:h-10 sm:max-w-none">
     </a>
 
     <!-- Search bar (large screens only) -->
@@ -31,11 +31,11 @@
     </div>
 
     <!-- Right side -->
-    <div class="ml-auto flex items-center gap-2">
+    <div class="ml-auto flex items-center gap-1.5 sm:gap-2">
 
       <!-- Search icon (medium and small screens) -->
-      <button onclick="toggleSearch()" aria-label="Search" class="flex h-10 w-10 items-center justify-center rounded-full bg-green-600 text-white transition hover:bg-green-700 lg:hidden">
-        <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" /><path stroke-linecap="round" d="m20 20-3.5-3.5" /></svg>
+      <button onclick="toggleSearch()" aria-label="Search" class="flex h-8 w-8 items-center justify-center rounded-full bg-green-600 text-white transition hover:bg-green-700 sm:h-10 sm:w-10 lg:hidden">
+        <svg class="h-4 w-4 sm:h-5 sm:w-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" /><path stroke-linecap="round" d="m20 20-3.5-3.5" /></svg>
       </button>
 
       <!-- Dark / Light button (large screens only) -->
@@ -60,7 +60,7 @@
 
       {% if user.is_authenticated %}
       <!-- Profile button (opens popup) -->
-      <button id="profile-btn" onclick="toggleProfile()" aria-label="Profile" class="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-green-600 text-base font-bold uppercase text-white shadow-md shadow-green-600/30 transition hover:bg-green-700">
+      <button id="profile-btn" onclick="toggleProfile()" aria-label="Profile" class="flex h-8 w-8 items-center justify-center overflow-hidden rounded-full bg-green-600 text-xs font-bold uppercase text-white shadow-md shadow-green-600/30 transition hover:bg-green-700 sm:h-10 sm:w-10 sm:text-base">
         {% if user.avatar_url %}
         <img src="{{ user.avatar_url }}" alt="{{ user.username }}" class="h-full w-full object-cover">
         {% else %}
@@ -69,19 +69,19 @@
       </button>
       {% else %}
       <!-- Auth buttons (when not logged in) -->
-      <div class="flex items-center gap-2">
-        <a href="{% url 'accounts:login' %}" class="rounded-full border border-green-600 px-3.5 py-1.5 text-xs sm:text-sm font-semibold text-green-700 transition hover:bg-green-50 dark:border-green-400 dark:text-green-300 dark:hover:bg-green-900/50">
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        <a href="{% url 'accounts:login' %}" class="rounded-full border border-green-600 px-2.5 py-1 text-xs font-semibold text-green-700 whitespace-nowrap transition hover:bg-green-50 dark:border-green-400 dark:text-green-300 dark:hover:bg-green-900/50 sm:px-3.5 sm:py-1.5 sm:text-sm">
           Log in
         </a>
-        <a href="{% url 'accounts:signup' %}" class="rounded-full bg-green-600 px-4 py-1.5 text-xs sm:text-sm font-semibold text-white shadow-sm shadow-green-600/30 transition hover:bg-green-700">
+        <a href="{% url 'accounts:signup' %}" class="rounded-full bg-green-600 px-3 py-1 text-xs font-semibold text-white whitespace-nowrap shadow-sm shadow-green-600/30 transition hover:bg-green-700 sm:px-4 sm:py-1.5 sm:text-sm">
           Sign up
         </a>
       </div>
       {% endif %}
 
       <!-- Hamburger (medium and small screens only) -->
-      <button id="menu-btn" onclick="toggleMenu()" aria-label="Menu" class="relative flex h-10 w-10 items-center justify-center rounded-full border border-green-200 text-green-700 transition hover:bg-green-50 dark:border-green-800 dark:text-green-300 dark:hover:bg-green-900/50 lg:hidden">
-        <svg class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" d="M4 7h16M4 12h16M4 17h16" /></svg>
+      <button id="menu-btn" onclick="toggleMenu()" aria-label="Menu" class="relative flex h-8 w-8 items-center justify-center rounded-full border border-green-200 text-green-700 transition hover:bg-green-50 dark:border-green-800 dark:text-green-300 dark:hover:bg-green-900/50 sm:h-10 sm:w-10 lg:hidden">
+        <svg class="h-5 w-5 sm:h-6 sm:w-6" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" d="M4 7h16M4 12h16M4 17h16" /></svg>
         <span id="menu-dot" class="absolute right-0 top-0 hidden h-3 w-3 rounded-full border-2 border-white bg-red-500 dark:border-green-950"></span>
       </button>
     </div>
@@ -99,7 +99,7 @@
   </div>
 
   <!-- Hamburger panel (medium and small screens only) -->
-  <div id="menu-panel" class="absolute right-4 top-full mt-2 hidden w-72 rounded-2xl border border-green-100 bg-white p-3 text-green-800 shadow-2xl dark:border-green-800 dark:bg-green-950 dark:text-green-100 sm:right-6 lg:!hidden">
+  <div id="menu-panel" class="absolute right-2 top-full mt-2 hidden w-[calc(100vw-1rem)] max-w-xs rounded-2xl border border-green-100 bg-white p-3 text-green-800 shadow-2xl dark:border-green-800 dark:bg-green-950 dark:text-green-100 sm:right-6 lg:!hidden">
 
     {% if user.is_authenticated %}
     <a href="{% url 'core:dashboard' %}" class="flex items-center gap-3 rounded-xl px-4 py-3 font-medium transition hover:bg-green-50 dark:hover:bg-green-900/50">
@@ -163,7 +163,7 @@
 
   {% if user.is_authenticated %}
   <!-- Notifications -->
-  <div id="notif-panel" class="absolute right-4 top-full mt-2 hidden w-[calc(100vw-2rem)] max-w-sm rounded-2xl border border-green-100 bg-white p-3 text-green-800 shadow-2xl dark:border-green-800 dark:bg-green-950 dark:text-green-100 sm:right-6">
+  <div id="notif-panel" class="absolute right-2 top-full mt-2 hidden w-[calc(100vw-1rem)] max-w-sm rounded-2xl border border-green-100 bg-white p-3 text-green-800 shadow-2xl dark:border-green-800 dark:bg-green-950 dark:text-green-100 sm:right-6">
     <div class="flex items-center justify-between px-2 pb-2">
       <h3 class="font-bold text-green-900 dark:text-green-50">Notifications</h3>
       <button type="button" onclick="markAllRead()" class="text-xs font-semibold text-green-700 hover:underline dark:text-green-300">Mark all as read</button>
@@ -176,7 +176,7 @@
   {% endif %}
 
   <!-- Profile popup (all screens) -->
-  <div id="profile-panel" class="absolute right-4 top-full mt-2 hidden w-64 rounded-2xl border border-green-100 bg-white p-3 text-green-800 shadow-2xl dark:border-green-800 dark:bg-green-950 dark:text-green-100 sm:right-6">
+  <div id="profile-panel" class="absolute right-2 top-full mt-2 hidden w-[calc(100vw-1rem)] max-w-xs rounded-2xl border border-green-100 bg-white p-3 text-green-800 shadow-2xl dark:border-green-800 dark:bg-green-950 dark:text-green-100 sm:right-6 sm:w-64">
     {% if user.is_authenticated %}
     <div class="mb-3 rounded-xl bg-green-50 px-4 py-3 dark:bg-green-900/50">
       <p class="font-semibold text-green-800 dark:text-green-200">{{ user.get_full_name|default:user.username }}</p>

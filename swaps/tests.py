@@ -1,7 +1,7 @@
 from datetime import timedelta
 from django.conf import settings
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.test import Client, TestCase
+from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -98,6 +98,7 @@ class SwapPermissionAndAccessTests(TestCase):
         with self.assertRaises(PermissionDenied):
             set_meeting_link(self.session, outsider, "https://meet.google.com/abc-defg-hij")
 
+    @override_settings(REQUIRE_EMAIL_VERIFICATION=True)
     def test_unverified_user_cannot_create_post(self):
         unverified = make_student(
             username="unverified",
@@ -107,6 +108,18 @@ class SwapPermissionAndAccessTests(TestCase):
         )
         with self.assertRaises(PermissionDenied):
             create_skill_post(unverified, SkillPost.Kind.OFFER, "Math")
+
+    @override_settings(REQUIRE_EMAIL_VERIFICATION=False)
+    def test_unverified_user_can_create_post_when_verification_optional(self):
+        unverified = make_student(
+            username="unverified_opt",
+            email="unv_opt@example.com",
+            is_email_verified=False,
+            email_verified_at=None,
+        )
+        post = create_skill_post(unverified, SkillPost.Kind.OFFER, "Calculus")
+        self.assertIsNotNone(post.pk)
+        self.assertEqual(post.skill_name, "Calculus")
 
     def test_one_open_request_per_learner_per_post(self):
         with self.assertRaises(ValidationError):
