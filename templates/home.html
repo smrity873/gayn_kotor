@@ -6,75 +6,328 @@
 {% block content %}
 
 <!-- HERO -->
-<section class="relative overflow-hidden">
-    <div class="pointer-events-none absolute -top-24 left-1/2 h-96 w-96 -translate-x-1/2 rounded-full bg-green-300/40 blur-3xl dark:bg-green-700/20"></div>
+<section class="relative overflow-hidden pt-12 pb-20 lg:pt-16 lg:pb-28">
+    <!-- Atmospheric Ambient Glows -->
+    <div class="pointer-events-none absolute -top-24 left-1/4 h-[500px] w-[500px] -translate-x-1/2 rounded-full bg-emerald-400/20 blur-3xl dark:bg-emerald-600/15"></div>
+    <div class="pointer-events-none absolute top-1/3 right-10 h-96 w-96 rounded-full bg-amber-400/15 blur-3xl dark:bg-amber-600/10"></div>
 
-    <div class="relative mx-auto max-w-4xl px-6 pb-16 pt-20 text-center md:pt-24">
-        <span class="inline-flex items-center gap-2 rounded-full border border-green-200 bg-card px-4 py-1.5 text-sm font-medium text-green-700 dark:border-green-800 dark:bg-card-dark dark:text-green-300">
-            <span class="text-nut dark:text-nut-dark">🌰</span> Credit-based campus knowledge exchange
-        </span>
+    <div class="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div class="grid items-center gap-12 lg:grid-cols-12 lg:gap-8">
 
-        <h1 class="mt-6 text-4xl font-bold leading-tight tracking-tight text-green-900 dark:text-green-50 md:text-6xl">
-            Share what you know.<br>
-            <span class="bg-gradient-to-r from-green-600 to-emerald-400 bg-clip-text text-transparent">Learn what you want.</span>
-        </h1>
+            <!-- LEFT COLUMN: Value Proposition & Hero Actions -->
+            <div class="text-center lg:col-span-7 lg:text-left">
+                <!-- Status Pill -->
+                <div class="inline-flex items-center gap-2 rounded-full border border-emerald-500/20 bg-emerald-50/80 px-4 py-1.5 text-xs font-semibold text-emerald-800 shadow-sm backdrop-blur-md dark:border-emerald-500/30 dark:bg-emerald-950/60 dark:text-emerald-300">
+                    <span class="relative flex h-2 w-2">
+                        <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75"></span>
+                        <span class="relative inline-flex h-2 w-2 rounded-full bg-emerald-500"></span>
+                    </span>
+                    <i class="fa-solid fa-graduation-cap text-emerald-600 dark:text-emerald-400"></i>
+                    <span>Campus Peer-to-Peer Knowledge Exchange</span>
+                </div>
 
-        <p class="mx-auto mt-6 max-w-2xl text-lg text-green-900/70 dark:text-green-100/70">
-            Upload study notes, {% if ENABLE_VIDEO_COURSES %}sell video courses, {% endif %}and swap skills with students and teachers of your campus.
-            Earn nuts, grow your hollow.
-        </p>
+                <!-- Headline -->
+                <h1 class="mt-6 text-4xl font-extrabold leading-[1.12] tracking-tight text-green-950 dark:text-green-50 sm:text-5xl lg:text-6xl">
+                    Share what you know.<br>
+                    <span class="bg-gradient-to-r from-emerald-600 via-forest to-green-500 bg-clip-text text-transparent">Learn what you want.</span>
+                </h1>
 
-        <div class="mt-10 flex flex-col items-center justify-center gap-4 sm:flex-row">
-            {% if user.is_authenticated %}
-            <a href="{% url 'core:dashboard' %}" class="rounded-full bg-green-600 px-8 py-3.5 font-bold text-white shadow-xl shadow-green-600/30 transition hover:-translate-y-0.5 hover:bg-green-700">
-                Go to dashboard &rarr;
-            </a>
-            <a href="{% url 'notes:list' %}" class="rounded-full border border-green-300 px-8 py-3.5 font-semibold text-green-700 transition hover:bg-green-100 dark:border-green-700 dark:text-green-300 dark:hover:bg-green-900/40">
-                Browse Notes
-            </a>
-            {% else %}
-            <a href="{% url 'accounts:signup' %}" class="rounded-full bg-green-600 px-8 py-3.5 font-semibold text-white shadow-xl shadow-green-600/30 transition hover:-translate-y-0.5 hover:bg-green-700">
-                Get started free
-            </a>
-            <a href="#how" class="rounded-full border border-green-300 px-8 py-3.5 font-semibold text-green-700 transition hover:bg-green-100 dark:border-green-700 dark:text-green-300 dark:hover:bg-green-900/40">
-                How it works
-            </a>
-            {% endif %}
+                <!-- Subtitle -->
+                <p class="mt-6 max-w-2xl text-base sm:text-lg leading-relaxed text-green-900/75 dark:text-green-100/75 lg:mx-0">
+                    The credit-based academic hub for university students. Upload lecture notes, take video masterclasses, and swap 1-on-1 skills with peers. Earn nuts with every contribution to grow your campus hollow.
+                </p>
+
+                <!-- Action Buttons -->
+                <div class="mt-8 flex flex-col items-center gap-4 sm:flex-row lg:justify-start">
+                    {% if user.is_authenticated %}
+                    <a href="{% url 'core:dashboard' %}" class="inline-flex w-full sm:w-auto items-center justify-center gap-2.5 rounded-full bg-green-600 px-8 py-3.5 text-sm sm:text-base font-bold text-white shadow-xl shadow-green-600/30 transition duration-200 hover:-translate-y-0.5 hover:bg-green-700">
+                        <i class="fa-solid fa-gauge-high"></i>
+                        <span>Go to dashboard</span>
+                        <i class="fa-solid fa-arrow-right text-xs"></i>
+                    </a>
+                    <a href="{% url 'notes:list' %}" class="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-full border border-green-300 bg-white/60 px-7 py-3.5 text-sm sm:text-base font-semibold text-green-800 backdrop-blur-sm transition duration-200 hover:bg-green-50 dark:border-green-700 dark:bg-card-dark/60 dark:text-green-200 dark:hover:bg-green-900/40">
+                        <i class="fa-solid fa-book-open text-emerald-600 dark:text-emerald-400"></i>
+                        <span>Browse Notes</span>
+                    </a>
+                    {% else %}
+                    <a href="{% url 'accounts:signup' %}" class="inline-flex w-full sm:w-auto items-center justify-center gap-2.5 rounded-full bg-green-600 px-8 py-3.5 text-sm sm:text-base font-bold text-white shadow-xl shadow-green-600/30 transition duration-200 hover:-translate-y-0.5 hover:bg-green-700">
+                        <i class="fa-solid fa-bolt text-amber-300"></i>
+                        <span>Get started free</span>
+                    </a>
+                    <a href="#how" class="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-full border border-green-300 bg-white/60 px-7 py-3.5 text-sm sm:text-base font-semibold text-green-800 backdrop-blur-sm transition duration-200 hover:bg-green-50 dark:border-green-700 dark:bg-card-dark/60 dark:text-green-200 dark:hover:bg-green-900/40">
+                        <i class="fa-solid fa-circle-info text-emerald-600 dark:text-emerald-400"></i>
+                        <span>How It Works</span>
+                    </a>
+                    {% endif %}
+                </div>
+
+                <!-- Trust Badges Row -->
+                <div class="mt-8 flex flex-wrap items-center justify-center gap-6 text-xs font-semibold text-green-900/70 dark:text-green-100/70 lg:justify-start">
+                    <div class="flex items-center gap-2">
+                        <span class="flex h-6 w-6 items-center justify-center rounded-full bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300">
+                            <i class="fa-solid fa-coins text-[11px]"></i>
+                        </span>
+                        <span>30 Free Nuts on Signup</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300">
+                            <i class="fa-solid fa-shield-halved text-[11px]"></i>
+                        </span>
+                        <span>CR & Teacher Verified</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="flex h-6 w-6 items-center justify-center rounded-full bg-blue-100 text-blue-700 dark:bg-blue-900/50 dark:text-blue-300">
+                            <i class="fa-solid fa-handshake text-[11px]"></i>
+                        </span>
+                        <span>100% Peer-Powered</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- RIGHT COLUMN: Interactive Multi-Card Showcase & Animated Slider -->
+            <div class="relative lg:col-span-5">
+                <!-- Floating Glassmorphism Badges -->
+                <div class="pointer-events-none absolute -left-6 -top-6 z-20 hidden sm:flex items-center gap-2.5 rounded-2xl border border-white/60 bg-white/90 p-3 shadow-lg backdrop-blur-md dark:border-green-800/80 dark:bg-card-dark/90 animate-bounce" style="animation-duration: 6s;">
+                    <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-sm">
+                        <i class="fa-solid fa-check-double text-sm"></i>
+                    </div>
+                    <div>
+                        <p class="text-[11px] font-extrabold text-green-950 dark:text-green-50">CR Approved</p>
+                        <p class="text-[10px] text-green-900/60 dark:text-green-100/60">Quality checked notes</p>
+                    </div>
+                </div>
+
+                <div class="pointer-events-none absolute -bottom-5 -right-5 z-20 hidden sm:flex items-center gap-2.5 rounded-2xl border border-white/60 bg-white/90 p-3 shadow-lg backdrop-blur-md dark:border-green-800/80 dark:bg-card-dark/90 animate-bounce" style="animation-duration: 5s; animation-delay: 1.5s;">
+                    <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500 text-white shadow-sm">
+                        <i class="fa-solid fa-coins text-sm"></i>
+                    </div>
+                    <div>
+                        <p class="text-[11px] font-extrabold text-amber-900 dark:text-amber-300">+10 Nuts Rewarded</p>
+                        <p class="text-[10px] text-green-900/60 dark:text-green-100/60">On every published note</p>
+                    </div>
+                </div>
+
+                <!-- Showcase Container -->
+                <div class="relative overflow-hidden rounded-3xl border border-green-200/80 bg-white/80 p-6 shadow-2xl backdrop-blur-xl dark:border-green-800/80 dark:bg-card-dark/90">
+
+                    <!-- Interactive Slider Tabs -->
+                    <div class="flex items-center justify-between rounded-xl bg-green-50/90 p-1.5 dark:bg-green-950/60 border border-green-100 dark:border-green-900/50 mb-5">
+                        <button type="button" onclick="showHeroSlide(0)" id="hero-tab-0" class="hero-tab flex-1 rounded-lg py-2 text-xs font-bold transition duration-200 bg-white text-green-900 shadow-sm dark:bg-card-dark dark:text-green-100">
+                            <i class="fa-solid fa-book-bookmark mr-1 text-emerald-600"></i> Notes
+                        </button>
+                        <button type="button" onclick="showHeroSlide(1)" id="hero-tab-1" class="hero-tab flex-1 rounded-lg py-2 text-xs font-bold transition duration-200 text-green-900/60 hover:text-green-900 dark:text-green-100/60 dark:hover:text-green-100">
+                            <i class="fa-solid fa-people-arrows mr-1 text-blue-600"></i> Skill Swap
+                        </button>
+                        <button type="button" onclick="showHeroSlide(2)" id="hero-tab-2" class="hero-tab flex-1 rounded-lg py-2 text-xs font-bold transition duration-200 text-green-900/60 hover:text-green-900 dark:text-green-100/60 dark:hover:text-green-100">
+                            <i class="fa-solid fa-vault mr-1 text-amber-500"></i> Nut Vault
+                        </button>
+                    </div>
+
+                    <!-- Slide 1: Study Notes Card -->
+                    <div id="hero-slide-0" class="hero-slide transition duration-300">
+                        <div class="rounded-2xl border border-green-100 bg-gradient-to-br from-white via-green-50/30 to-emerald-50/40 p-5 dark:border-green-900/60 dark:from-card-dark dark:via-green-950/20 dark:to-emerald-950/30 shadow-sm">
+                            <div class="flex items-center justify-between">
+                                <span class="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200">
+                                    CSE201 • Semester 3
+                                </span>
+                                <span class="inline-flex items-center gap-1 text-xs font-bold text-amber-500">
+                                    <i class="fa-solid fa-star"></i> 5.0 <span class="text-[11px] text-gray-400 font-normal">(14)</span>
+                                </span>
+                            </div>
+
+                            <h4 class="mt-3.5 text-base font-bold text-green-950 dark:text-green-50 leading-snug">
+                                Data Structures & Algorithms Comprehensive Notes
+                            </h4>
+                            <p class="mt-1 text-xs text-green-900/65 dark:text-green-100/65 line-clamp-2">
+                                Complete coverage of Trees, Graphs, Dynamic Programming, and complexity proofs with annotated diagrams.
+                            </p>
+
+                            <!-- Document Mock Preview Bar -->
+                            <div class="mt-4 flex items-center gap-3 rounded-xl bg-white/90 p-3 shadow-inner dark:bg-card-dark/80 border border-green-100/80 dark:border-green-900/40">
+                                <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-emerald-600 text-white shadow-sm">
+                                    <i class="fa-solid fa-file-pdf text-xl"></i>
+                                </div>
+                                <div class="min-w-0 flex-1">
+                                    <p class="truncate text-xs font-bold text-green-950 dark:text-green-100">Lecture_01_to_14_Master.pdf</p>
+                                    <p class="text-[11px] text-green-900/50 dark:text-green-100/50">42 pages • PDF Document • 4.8 MB</p>
+                                </div>
+                                <span class="shrink-0 rounded-full bg-amber-500/10 px-2.5 py-1 text-xs font-black text-amber-700 dark:text-amber-400">
+                                    <i class="fa-solid fa-coins text-[10px]"></i> 5 nuts
+                                </span>
+                            </div>
+
+                            <div class="mt-4 flex items-center justify-between pt-2 text-xs">
+                                <span class="flex items-center gap-1.5 text-green-900/60 dark:text-green-100/60">
+                                    <i class="fa-solid fa-user-circle text-emerald-600"></i> by <strong>student.alice</strong>
+                                </span>
+                                <a href="{% url 'notes:list' %}" class="inline-flex items-center gap-1 font-bold text-emerald-700 hover:underline dark:text-emerald-400">
+                                    Preview note <i class="fa-solid fa-arrow-right text-[10px]"></i>
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Slide 2: Skill Swap Card -->
+                    <div id="hero-slide-1" class="hero-slide hidden transition duration-300">
+                        <div class="rounded-2xl border border-blue-100 bg-gradient-to-br from-white via-blue-50/30 to-sky-50/40 p-5 dark:border-blue-900/60 dark:from-card-dark dark:via-blue-950/20 dark:to-sky-950/30 shadow-sm">
+                            <div class="flex items-center justify-between">
+                                <span class="rounded-full bg-blue-100 px-3 py-1 text-xs font-bold text-blue-800 dark:bg-blue-900/50 dark:text-blue-200">
+                                    <i class="fa-solid fa-video text-[10px] mr-1"></i> 1-on-1 Meet Swap
+                                </span>
+                                <span class="rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-xs font-bold text-emerald-700 dark:text-emerald-300">
+                                    ● Available
+                                </span>
+                            </div>
+
+                            <h4 class="mt-3.5 text-base font-bold text-blue-950 dark:text-blue-50 leading-snug">
+                                Full-Stack Python & Django Backend Mentoring
+                            </h4>
+                            <p class="mt-1 text-xs text-blue-900/65 dark:text-blue-100/65 line-clamp-2">
+                                I teach Django architecture, ORM optimization, and REST APIs. In return, I want to learn Figma UI/UX prototyping.
+                            </p>
+
+                            <!-- Swap Details Mock -->
+                            <div class="mt-4 flex items-center gap-3 rounded-xl bg-white/90 p-3 shadow-inner dark:bg-card-dark/80 border border-blue-100/80 dark:border-blue-900/40">
+                                <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-blue-600 text-white shadow-sm">
+                                    <i class="fa-solid fa-handshake text-lg"></i>
+                                </div>
+                                <div class="min-w-0 flex-1">
+                                    <p class="truncate text-xs font-bold text-blue-950 dark:text-blue-100">Google Meet • 60 Minutes</p>
+                                    <p class="text-[11px] text-blue-900/50 dark:text-blue-100/50">Deposit: 10 nuts (100% refunded upon completion)</p>
+                                </div>
+                            </div>
+
+                            <div class="mt-4 flex items-center justify-between pt-2 text-xs">
+                                <span class="flex items-center gap-1.5 text-blue-900/60 dark:text-blue-100/60">
+                                    <i class="fa-solid fa-graduation-cap text-blue-600"></i> Mentor: <strong>prof.rahim</strong>
+                                </span>
+                                <a href="{% url 'swaps:list' %}" class="inline-flex items-center gap-1 font-bold text-blue-700 hover:underline dark:text-blue-400">
+                                    Request swap <i class="fa-solid fa-arrow-right text-[10px]"></i>
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Slide 3: Nut Vault Card -->
+                    <div id="hero-slide-2" class="hero-slide hidden transition duration-300">
+                        <div class="rounded-2xl border border-amber-100 bg-gradient-to-br from-white via-amber-50/30 to-orange-50/40 p-5 dark:border-amber-900/60 dark:from-card-dark dark:via-amber-950/20 dark:to-orange-950/30 shadow-sm">
+                            <div class="flex items-center justify-between">
+                                <span class="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800 dark:bg-amber-900/50 dark:text-amber-200">
+                                    <i class="fa-solid fa-vault mr-1 text-[10px]"></i> Campus Nut Hollow
+                                </span>
+                                <span class="rounded-full bg-amber-500/10 px-2.5 py-0.5 text-xs font-black text-amber-700 dark:text-amber-300">
+                                    Oak Level
+                                </span>
+                            </div>
+
+                            <div class="mt-4 flex items-center gap-4">
+                                <div class="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-tr from-amber-500 to-amber-400 text-white shadow-lg shadow-amber-500/30 text-2xl">
+                                    <i class="fa-solid fa-coins"></i>
+                                </div>
+                                <div>
+                                    <p class="text-2xl font-black text-amber-950 dark:text-amber-200">185 Nuts</p>
+                                    <p class="text-xs text-amber-900/70 dark:text-amber-300/70">Your available balance for unlocking notes</p>
+                                </div>
+                            </div>
+
+                            <div class="mt-4 space-y-2 rounded-xl bg-white/90 p-3 text-xs shadow-inner dark:bg-card-dark/80 border border-amber-100/80 dark:border-amber-900/40">
+                                <div class="flex items-center justify-between text-green-700 dark:text-green-400">
+                                    <span><i class="fa-solid fa-arrow-down mr-1"></i> Upload reward earned</span>
+                                    <span class="font-bold">+10 nuts</span>
+                                </div>
+                                <div class="flex items-center justify-between text-green-700 dark:text-green-400">
+                                    <span><i class="fa-solid fa-arrow-down mr-1"></i> Rating bonus received</span>
+                                    <span class="font-bold">+5 nuts</span>
+                                </div>
+                            </div>
+
+                            <div class="mt-4 flex items-center justify-between pt-2 text-xs">
+                                <span class="text-amber-900/60 dark:text-amber-300/60">Instant bKash top-up available</span>
+                                <a href="{% url 'credits:hollow' %}" class="inline-flex items-center gap-1 font-bold text-amber-700 hover:underline dark:text-amber-400">
+                                    View vault <i class="fa-solid fa-arrow-right text-[10px]"></i>
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Interactive Slider Indicator Dots -->
+                    <div class="mt-4 flex items-center justify-center gap-2">
+                        <button type="button" onclick="showHeroSlide(0)" id="hero-dot-0" aria-label="Slide 1" class="h-2 w-6 rounded-full bg-emerald-600 transition-all duration-300"></button>
+                        <button type="button" onclick="showHeroSlide(1)" id="hero-dot-1" aria-label="Slide 2" class="h-2 w-2 rounded-full bg-gray-300 dark:bg-gray-700 transition-all duration-300"></button>
+                        <button type="button" onclick="showHeroSlide(2)" id="hero-dot-2" aria-label="Slide 3" class="h-2 w-2 rounded-full bg-gray-300 dark:bg-gray-700 transition-all duration-300"></button>
+                    </div>
+                </div>
+            </div>
+
         </div>
-
-        <p class="mt-6 text-sm text-green-900/60 dark:text-green-100/50">
-            {% if not user.is_authenticated %}
-            Sign up and get <span class="font-semibold text-nut dark:text-nut-dark">30 free nuts</span> to start.
-            {% else %}
-            Welcome back! Check your dashboard for ongoing sessions and updates.
-            {% endif %}
-        </p>
     </div>
 </section>
+
+<script>
+let currentHeroSlide = 0;
+const totalHeroSlides = 3;
+let heroInterval;
+
+function showHeroSlide(index) {
+    currentHeroSlide = index;
+    for (let i = 0; i < totalHeroSlides; i++) {
+        const slide = document.getElementById(`hero-slide-${i}`);
+        const tab = document.getElementById(`hero-tab-${i}`);
+        const dot = document.getElementById(`hero-dot-${i}`);
+        if (slide && tab && dot) {
+            if (i === index) {
+                slide.classList.remove('hidden');
+                tab.classList.add('bg-white', 'text-green-900', 'shadow-sm', 'dark:bg-card-dark', 'dark:text-green-100');
+                tab.classList.remove('text-green-900/60', 'dark:text-green-100/60');
+                dot.classList.add('w-6', 'bg-emerald-600');
+                dot.classList.remove('w-2', 'bg-gray-300', 'dark:bg-gray-700');
+            } else {
+                slide.classList.add('hidden');
+                tab.classList.remove('bg-white', 'text-green-900', 'shadow-sm', 'dark:bg-card-dark', 'dark:text-green-100');
+                tab.classList.add('text-green-900/60', 'dark:text-green-100/60');
+                dot.classList.remove('w-6', 'bg-emerald-600');
+                dot.classList.add('w-2', 'bg-gray-300', 'dark:bg-gray-700');
+            }
+        }
+    }
+}
+
+function startHeroAutoRotate() {
+    heroInterval = setInterval(() => {
+        showHeroSlide((currentHeroSlide + 1) % totalHeroSlides);
+    }, 4500);
+}
+
+startHeroAutoRotate();
+</script>
 
 <!-- PLATFORM COUNTERS -->
 <section class="mx-auto max-w-6xl px-6 mb-16">
     <div class="grid grid-cols-2 gap-4 rounded-3xl border border-green-100 bg-white p-6 shadow-sm dark:border-green-900/60 dark:bg-card-dark sm:grid-cols-4 sm:p-8">
         <div class="text-center p-3">
+            <i class="fa-solid fa-file-lines text-2xl text-green-600 dark:text-green-400 mb-2 block"></i>
             <p class="text-3xl font-black text-green-700 dark:text-green-400 sm:text-4xl">{{ counters.notes_count }}</p>
             <p class="mt-1 text-xs font-semibold uppercase tracking-wider text-green-900/60 dark:text-green-100/60">Study Notes</p>
         </div>
         <div class="text-center p-3">
+            <i class="fa-solid fa-user-graduate text-2xl text-emerald-600 dark:text-emerald-400 mb-2 block"></i>
             <p class="text-3xl font-black text-emerald-700 dark:text-emerald-400 sm:text-4xl">{{ counters.students_count }}</p>
             <p class="mt-1 text-xs font-semibold uppercase tracking-wider text-green-900/60 dark:text-green-100/60">Active Students</p>
         </div>
         <div class="text-center p-3">
+            <i class="fa-solid fa-handshake-angle text-2xl text-blue-600 dark:text-blue-400 mb-2 block"></i>
             <p class="text-3xl font-black text-blue-700 dark:text-blue-400 sm:text-4xl">{{ counters.swaps_count }}</p>
             <p class="mt-1 text-xs font-semibold uppercase tracking-wider text-green-900/60 dark:text-green-100/60">Skill Swaps</p>
         </div>
         <div class="text-center p-3">
+            <i class="fa-solid fa-coins text-2xl text-amber-500 dark:text-amber-400 mb-2 block"></i>
             <p class="text-3xl font-black text-amber-600 dark:text-amber-400 sm:text-4xl">{{ counters.nuts_circulating }}</p>
             <p class="mt-1 text-xs font-semibold uppercase tracking-wider text-green-900/60 dark:text-green-100/60">Nuts In System</p>
         </div>
     </div>
 </section>
 
-<!-- ANIMATED SQUIRREL KNOWLEDGE GROVE (IMPROVEMENTS.MD SECTION 4) -->
+<!-- ANIMATED SQUIRREL KNOWLEDGE GROVE -->
 <section class="mx-auto max-w-6xl px-6 mb-16">
     <div class="relative overflow-hidden rounded-3xl bg-gradient-to-r from-emerald-600 via-forest to-green-800 p-8 text-white shadow-xl dark:from-emerald-950 dark:via-forest-deep dark:to-green-950 border border-green-500/20">
         <!-- Floating animated backdrop glow circles -->
@@ -84,7 +337,7 @@
         <div class="relative z-10 flex flex-col md:flex-row items-center justify-between gap-8">
             <div class="max-w-xl text-center md:text-left">
                 <div class="inline-flex items-center gap-2 rounded-full bg-white/15 px-3.5 py-1 text-xs font-bold uppercase tracking-wider backdrop-blur-sm text-emerald-100 ring-1 ring-white/20">
-                    <span class="animate-bounce">🐿️</span> The Squirrel's Knowledge Grove
+                    <i class="fa-solid fa-tree text-emerald-200"></i> The Squirrel's Knowledge Grove
                 </div>
                 <h2 class="mt-4 text-2xl sm:text-3xl font-black tracking-tight leading-tight text-white">
                     Unlock Knowledge. Share Notes. <br class="hidden sm:inline">Earn Nuts Every Step of the Way.
@@ -96,13 +349,13 @@
                 <!-- Animated Knowledge Flow Badges -->
                 <div class="mt-5 flex flex-wrap items-center justify-center md:justify-start gap-2.5">
                     <span class="inline-flex items-center gap-1.5 rounded-full bg-white/20 px-3 py-1 text-xs font-semibold backdrop-blur-md transition duration-300 hover:scale-105">
-                        <span class="text-amber-300">🌰</span> 1 Note = 10 Nuts
+                        <i class="fa-solid fa-coins text-amber-300"></i> 1 Note = 10 Nuts
                     </span>
                     <span class="inline-flex items-center gap-1.5 rounded-full bg-white/20 px-3 py-1 text-xs font-semibold backdrop-blur-md transition duration-300 hover:scale-105">
-                        <span class="text-emerald-300">✓</span> Teacher & CR Verified
+                        <i class="fa-solid fa-circle-check text-emerald-300"></i> Teacher & CR Verified
                     </span>
                     <span class="inline-flex items-center gap-1.5 rounded-full bg-white/20 px-3 py-1 text-xs font-semibold backdrop-blur-md transition duration-300 hover:scale-105">
-                        <span class="text-blue-300">🤝</span> 1-on-1 Meet Swaps
+                        <i class="fa-solid fa-video text-blue-300"></i> 1-on-1 Meet Swaps
                     </span>
                 </div>
             </div>
@@ -120,8 +373,9 @@
                          style="animation: floatGentle 4s ease-in-out infinite;">
 
                     <!-- Speech Bubble -->
-                    <div class="absolute -bottom-2 sm:-bottom-3 bg-white text-green-950 font-black text-[11px] sm:text-xs px-3 py-1 rounded-full shadow-lg border border-green-200 dark:border-green-800 whitespace-nowrap z-20">
-                        Gather nuts, learn together! 🌰
+                    <div class="absolute -bottom-2 sm:-bottom-3 bg-white text-green-950 font-black text-[11px] sm:text-xs px-3 py-1 rounded-full shadow-lg border border-green-200 dark:border-green-800 whitespace-nowrap z-20 flex items-center gap-1.5">
+                        <span>Gather nuts, learn together!</span>
+                        <i class="fa-solid fa-coins text-amber-500"></i>
                     </div>
                 </div>
             </div>
@@ -144,8 +398,8 @@
             <h2 class="mt-1 text-3xl font-bold text-green-950 dark:text-green-50">Popular Study Notes</h2>
             <p class="mt-1 text-sm text-green-900/70 dark:text-green-100/70">Top notes unlocked by peers across the campus.</p>
         </div>
-        <a href="{% url 'notes:list' %}" class="inline-flex items-center gap-1 text-sm font-bold text-green-700 hover:text-green-800 dark:text-green-400 dark:hover:text-green-300">
-            Explore all notes <span>&rarr;</span>
+        <a href="{% url 'notes:list' %}" class="inline-flex items-center gap-1.5 text-sm font-bold text-green-700 hover:text-green-800 dark:text-green-400 dark:hover:text-green-300">
+            <span>Explore all notes</span> <i class="fa-solid fa-arrow-right text-xs"></i>
         </a>
     </div>
 
@@ -162,8 +416,8 @@
                 <span class="absolute left-3 top-3 rounded-full bg-white/95 dark:bg-card-dark/90 px-3 py-1 text-xs font-bold text-green-800 dark:text-green-300 shadow">
                     {{ note.department.code }}
                 </span>
-                <span class="absolute right-3 top-3 rounded-full bg-amber-500/90 text-white px-2.5 py-1 text-xs font-bold shadow">
-                    🌰 {{ note.price }} nuts
+                <span class="absolute right-3 top-3 rounded-full bg-amber-500/90 text-white px-2.5 py-1 text-xs font-bold shadow flex items-center gap-1">
+                    <i class="fa-solid fa-coins text-[10px]"></i> {{ note.price }} nuts
                 </span>
             </div>
 
@@ -181,8 +435,8 @@
                     <span class="text-green-900/60 dark:text-green-200/60">
                         By <strong class="text-green-950 dark:text-green-100">{{ note.owner.username }}</strong>
                     </span>
-                    <span class="font-medium text-green-700 dark:text-green-400">
-                        🔓 {{ note.unlocks_count }} unlocks
+                    <span class="font-medium text-green-700 dark:text-green-400 flex items-center gap-1">
+                        <i class="fa-solid fa-unlock text-[10px]"></i> {{ note.unlocks_count }} unlocks
                     </span>
                 </div>
             </div>
@@ -191,11 +445,11 @@
     </div>
     {% else %}
     <div class="rounded-2xl border border-dashed border-green-200 p-12 text-center dark:border-green-800">
-        <span class="text-4xl">📚</span>
+        <i class="fa-solid fa-book-open text-4xl text-emerald-600/50 mb-3 block"></i>
         <h3 class="mt-3 text-base font-bold text-green-950 dark:text-green-50">No notes published yet</h3>
         <p class="mt-1 text-xs text-green-900/60 dark:text-green-100/60">Be the first to share your study notes and earn nuts!</p>
-        <a href="{% url 'notes:upload' %}" class="mt-4 inline-block rounded-full bg-green-600 px-5 py-2 text-xs font-bold text-white hover:bg-green-700">
-            Upload Note
+        <a href="{% url 'notes:upload' %}" class="mt-4 inline-flex items-center gap-1.5 rounded-full bg-green-600 px-5 py-2 text-xs font-bold text-white hover:bg-green-700">
+            <i class="fa-solid fa-cloud-arrow-up"></i> Upload Note
         </a>
     </div>
     {% endif %}
@@ -210,8 +464,8 @@
             <h2 class="mt-1 text-3xl font-bold text-green-950 dark:text-green-50">Featured Video Courses</h2>
             <p class="mt-1 text-sm text-green-900/70 dark:text-green-100/70">Master complete topics with in-depth video lectures from verified instructors.</p>
         </div>
-        <a href="{% url 'courses:course_list' %}" class="inline-flex items-center gap-1 text-sm font-bold text-green-700 hover:text-green-800 dark:text-green-400 dark:hover:text-green-300">
-            View all courses <span>&rarr;</span>
+        <a href="{% url 'courses:course_list' %}" class="inline-flex items-center gap-1.5 text-sm font-bold text-green-700 hover:text-green-800 dark:text-green-400 dark:hover:text-green-300">
+            <span>View all courses</span> <i class="fa-solid fa-arrow-right text-xs"></i>
         </a>
     </div>
 
@@ -223,7 +477,7 @@
                     {% if course.thumbnail %}
                     <img src="{{ course.thumbnail.url }}" alt="{{ course.title }}" class="h-full w-full object-cover">
                     {% else %}
-                    🎬
+                    <i class="fa-solid fa-video text-2xl text-emerald-600/40"></i>
                     {% endif %}
                 </div>
                 <h3 class="mt-4 font-bold text-green-950 group-hover:text-green-700 dark:text-green-50 dark:group-hover:text-green-300 line-clamp-2 text-base">
@@ -251,33 +505,45 @@
 <!-- THREE PILLARS -->
 <section class="mx-auto max-w-6xl px-6 mb-24">
     <div class="text-center">
-        <h2 class="text-3xl font-bold text-green-900 dark:text-green-50">Three ways to grow</h2>
+        <h2 class="text-3xl font-bold text-green-950 dark:text-green-50">Three ways to grow</h2>
         <p class="mt-2 text-green-900/70 dark:text-green-100/70">Everything your campus knows, in one place.</p>
     </div>
 
     <div class="mt-12 grid gap-6 {% if ENABLE_VIDEO_COURSES %}md:grid-cols-3{% else %}md:grid-cols-2{% endif %}">
 
         <div class="group rounded-2xl border border-green-100 bg-card p-7 shadow-sm transition hover:-translate-y-1 hover:shadow-xl dark:border-green-900/60 dark:bg-card-dark">
-            <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-green-100 text-2xl dark:bg-green-900/50">📚</div>
+            <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300 text-xl shadow-sm">
+                <i class="fa-solid fa-book-bookmark"></i>
+            </div>
             <h3 class="mt-5 text-xl font-bold text-green-900 dark:text-green-50">Note Sharing</h3>
             <p class="mt-2 text-green-900/70 dark:text-green-100/70">Upload PDF notes, get them reviewed by your CR and teacher, and earn nuts every time someone benefits.</p>
-            <span class="mt-4 inline-block rounded-full bg-amber-100 px-3 py-1 text-sm font-semibold text-nut dark:bg-amber-900/30 dark:text-nut-dark">🌰 Pay with nuts</span>
+            <span class="mt-4 inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-sm font-semibold text-nut dark:bg-amber-900/30 dark:text-nut-dark">
+                <i class="fa-solid fa-coins text-amber-500"></i> Pay with nuts
+            </span>
         </div>
 
         {% if ENABLE_VIDEO_COURSES %}
         <div class="group rounded-2xl border border-green-100 bg-card p-7 shadow-sm transition hover:-translate-y-1 hover:shadow-xl dark:border-green-900/60 dark:bg-card-dark">
-            <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-green-100 text-2xl dark:bg-green-900/50">🎬</div>
+            <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-green-100 text-green-700 dark:bg-green-900/50 dark:text-green-300 text-xl shadow-sm">
+                <i class="fa-solid fa-film"></i>
+            </div>
             <h3 class="mt-5 text-xl font-bold text-green-900 dark:text-green-50">Video Courses</h3>
             <p class="mt-2 text-green-900/70 dark:text-green-100/70">Learn from skilled seniors and lecturers, or publish your own course and earn real money.</p>
-            <span class="mt-4 inline-block rounded-full bg-green-100 px-3 py-1 text-sm font-semibold text-green-700 dark:bg-green-900/40 dark:text-green-300">৳ Pay with money</span>
+            <span class="mt-4 inline-flex items-center gap-1.5 rounded-full bg-green-100 px-3 py-1 text-sm font-semibold text-green-700 dark:bg-green-900/40 dark:text-green-300">
+                <i class="fa-solid fa-bangladeshi-taka-sign text-emerald-600"></i> Pay with money
+            </span>
         </div>
         {% endif %}
 
         <div class="group rounded-2xl border border-green-100 bg-card p-7 shadow-sm transition hover:-translate-y-1 hover:shadow-xl dark:border-green-900/60 dark:bg-card-dark">
-            <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-green-100 text-2xl dark:bg-green-900/50">🤝</div>
+            <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-blue-100 text-blue-700 dark:bg-blue-900/50 dark:text-blue-300 text-xl shadow-sm">
+                <i class="fa-solid fa-handshake"></i>
+            </div>
             <h3 class="mt-5 text-xl font-bold text-green-900 dark:text-green-50">Skill Swap</h3>
             <p class="mt-2 text-green-900/70 dark:text-green-100/70">You teach what you know, someone teaches you what you want. A fair one-to-one exchange.</p>
-            <span class="mt-4 inline-block rounded-full bg-amber-100 px-3 py-1 text-sm font-semibold text-nut dark:bg-amber-900/30 dark:text-nut-dark">🌰 Pay with nuts</span>
+            <span class="mt-4 inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-sm font-semibold text-nut dark:bg-amber-900/30 dark:text-nut-dark">
+                <i class="fa-solid fa-coins text-amber-500"></i> Pay with nuts
+            </span>
         </div>
 
     </div>
@@ -286,23 +552,29 @@
 <!-- HOW IT WORKS -->
 <section id="how" class="mx-auto max-w-6xl px-6 mb-20">
     <div class="text-center">
-        <h2 class="text-3xl font-bold text-green-900 dark:text-green-50">How it works</h2>
+        <h2 class="text-3xl font-bold text-green-950 dark:text-green-50">How it works</h2>
     </div>
 
     <div class="mt-12 grid gap-8 md:grid-cols-3">
         <div class="text-center">
-            <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-green-600 text-xl font-bold text-white shadow-lg shadow-green-600/30">1</div>
-            <h3 class="mt-4 text-lg font-bold">Join your batch</h3>
+            <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-green-600 text-xl font-bold text-white shadow-lg shadow-green-600/30">
+                <i class="fa-solid fa-id-card"></i>
+            </div>
+            <h3 class="mt-4 text-lg font-bold">1. Join your batch</h3>
             <p class="mt-1 text-green-900/70 dark:text-green-100/70">Sign up with your department and ID. Get 30 nuts to start.</p>
         </div>
         <div class="text-center">
-            <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-green-600 text-xl font-bold text-white shadow-lg shadow-green-600/30">2</div>
-            <h3 class="mt-4 text-lg font-bold">Share and earn</h3>
+            <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-green-600 text-xl font-bold text-white shadow-lg shadow-green-600/30">
+                <i class="fa-solid fa-cloud-arrow-up"></i>
+            </div>
+            <h3 class="mt-4 text-lg font-bold">2. Share and earn</h3>
             <p class="mt-1 text-green-900/70 dark:text-green-100/70">Upload good notes or teach a skill. Every contribution fills your hollow.</p>
         </div>
         <div class="text-center">
-            <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-green-600 text-xl font-bold text-white shadow-lg shadow-green-600/30">3</div>
-            <h3 class="mt-4 text-lg font-bold">Learn anything</h3>
+            <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-green-600 text-xl font-bold text-white shadow-lg shadow-green-600/30">
+                <i class="fa-solid fa-graduation-cap"></i>
+            </div>
+            <h3 class="mt-4 text-lg font-bold">3. Learn anything</h3>
             <p class="mt-1 text-green-900/70 dark:text-green-100/70">Spend nuts on notes and swaps{% if ENABLE_VIDEO_COURSES %}, or buy a full video course{% endif %}.</p>
         </div>
     </div>

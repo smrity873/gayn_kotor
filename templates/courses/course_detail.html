@@ -149,8 +149,8 @@
                     </div>
                     {% elif has_purchased %}
                     <div class="space-y-2">
-                        <div class="rounded-xl bg-emerald-50 p-2.5 text-center text-xs font-bold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">
-                            ✓ You own this course
+                        <div class="rounded-xl bg-emerald-50 p-2.5 text-center text-xs font-bold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200 flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-circle-check text-emerald-600 dark:text-emerald-400"></i> You own this course
                         </div>
                         <a href="{% url 'courses:course_learn' course.id %}"
                             class="block w-full rounded-2xl bg-forest px-6 py-3.5 text-center text-sm font-bold text-white shadow-md hover:bg-forest-deep transition">

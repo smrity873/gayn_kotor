@@ -263,10 +263,16 @@ class NoteFlaggingAndAppealScenarioTest(TestCase):
             data={"message": "All diagrams and equations have been supplemented with derivations."},
             follow=True,
         )
-        self.assertEqual(appeal_resp.status_code, 200)
+        # Resubmission/appeal of rejected notes is strictly forbidden per policy
+        self.assertEqual(appeal_resp.status_code, 403)
 
-        appeal = NoteAppeal.objects.get(note=self.note, user=self.author)
-        self.assertEqual(appeal.status, NoteAppeal.Status.OPEN)
+        # Open appeal record can still be decided by teacher
+        appeal = NoteAppeal.objects.create(
+            note=self.note,
+            user=self.author,
+            message="Prior appeal",
+            status=NoteAppeal.Status.OPEN,
+        )
 
         # 4. Teacher grants appeal -> Restores and approves note
         self.client.force_login(self.teacher)

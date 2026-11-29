@@ -23,17 +23,40 @@
 
         <!-- Preview -->
         <div class="lg:order-2 lg:sticky lg:top-24 lg:self-start">
-            <div class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-green-100 via-emerald-50 to-lime-100 p-6 dark:from-green-900/60 dark:via-green-950 dark:to-emerald-950">
-                <div class="absolute inset-0 flex items-center justify-center text-green-600/30 dark:text-green-300/20">
-                    <svg class="h-24 w-24" fill="none" stroke="currentColor" stroke-width="1.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 3h7l5 5v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path stroke-linecap="round" stroke-linejoin="round" d="M14 3v5h5M9 13h6M9 17h6"/></svg>
+            <div class="relative min-h-[420px] overflow-hidden rounded-3xl border border-green-200/80 bg-gradient-to-br from-green-50 via-emerald-50/50 to-lime-50 p-6 shadow-sm dark:border-green-900/60 dark:from-green-950/70 dark:via-emerald-950/50 dark:to-green-900/40">
+                {% if note.get_preview_url or note.preview %}
+                <div id="preview-img-container" class="relative">
+                    <img id="note-preview-img"
+                         src="{% if note.get_preview_url %}{{ note.get_preview_url }}{% else %}{% url 'notes:preview' note.pk %}{% endif %}"
+                         alt="{{ note.title }} preview"
+                         loading="lazy"
+                         onerror="var c=document.getElementById('preview-img-container'); if(c) c.style.display='none'; var f=document.getElementById('preview-fallback-card'); if(f) { f.classList.remove('hidden'); f.classList.add('flex'); }"
+                         class="mx-auto max-h-[70vh] w-full rounded-2xl bg-white object-contain shadow-md">
                 </div>
-                {% if note.get_preview_url %}
-                <img src="{{ note.get_preview_url }}" alt="{{ note.title }} preview" loading="lazy" onerror="this.style.display='none'"
-                     class="relative mx-auto max-h-[70vh] w-full rounded-xl bg-white object-contain shadow-md">
-                {% elif note.preview %}
-                <img src="{% url 'notes:preview' note.pk %}" alt="{{ note.title }} preview" loading="lazy" onerror="this.style.display='none'"
-                     class="relative mx-auto max-h-[70vh] w-full rounded-xl bg-white object-contain shadow-md">
                 {% endif %}
+
+                <div id="preview-fallback-card" class="{% if note.get_preview_url or note.preview %}hidden{% else %}flex{% endif %} flex-col items-center justify-center text-center p-8 min-h-[380px] rounded-2xl bg-white/90 border border-green-100 shadow-sm dark:bg-green-950/60 dark:border-green-800">
+                    <!-- Illustrated document paper card -->
+                    <div class="relative w-44 h-56 rounded-xl border border-green-200 bg-gradient-to-b from-white to-green-50/60 shadow-lg p-4 flex flex-col justify-between dark:border-green-800 dark:from-green-900/60 dark:to-green-950">
+                        <div class="flex items-center justify-between border-b border-green-100 pb-2 dark:border-green-800/80">
+                            <span class="rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-bold text-red-700 dark:bg-red-950 dark:text-red-300">PDF</span>
+                            <span class="text-[10px] font-semibold text-green-700 dark:text-green-300">{{ note.course_code }}</span>
+                        </div>
+                        <div class="space-y-2 py-3">
+                            <div class="h-2 w-3/4 rounded bg-green-200/80 dark:bg-green-800"></div>
+                            <div class="h-2 w-full rounded bg-green-100 dark:bg-green-800/60"></div>
+                            <div class="h-2 w-5/6 rounded bg-green-100 dark:bg-green-800/60"></div>
+                            <div class="h-2 w-2/3 rounded bg-green-100 dark:bg-green-800/60"></div>
+                        </div>
+                        <div class="flex justify-center text-green-600 dark:text-green-400">
+                            <i class="fa-solid fa-file-lines text-2xl opacity-80"></i>
+                        </div>
+                    </div>
+                    <h4 class="mt-5 text-sm font-bold text-green-950 dark:text-green-100 max-w-xs">{{ note.title|truncatechars:45 }}</h4>
+                    <p class="mt-1 text-xs text-green-800/70 dark:text-green-200/70 max-w-xs">
+                        First-page preview is generated on upload. Unlock this note to view and download the complete study document.
+                    </p>
+                </div>
             </div>
         </div>
 
