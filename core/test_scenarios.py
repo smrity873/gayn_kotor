@@ -63,6 +63,7 @@ class UserLifecycleAndOnboardingScenarioTest(TestCase):
         self.batch = make_batch(department=self.dept, name="Batch 2024")
         self.client = Client()
 
+    @override_settings(REQUIRE_EMAIL_VERIFICATION=True)
     def test_signup_verification_and_bonus_flow(self):
         # 1. User signs up via POST
         signup_data = {

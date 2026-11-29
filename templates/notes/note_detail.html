@@ -12,18 +12,18 @@
     .star-rating label:hover { transform: scale(1.15); }
 </style>
 
-<section class="mx-auto max-w-6xl px-6 py-10">
+<section class="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-10">
 
     <a href="{% url 'notes:list' %}" class="inline-flex items-center gap-1 text-sm font-semibold text-green-700 hover:underline dark:text-green-300">
         <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m15 19-7-7 7-7"/></svg>
         Back to all notes
     </a>
 
-    <div class="mt-5 grid gap-8 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+    <div class="mt-5 grid gap-6 sm:gap-8 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
 
         <!-- Preview -->
         <div class="lg:order-2 lg:sticky lg:top-24 lg:self-start">
-            <div class="relative min-h-[420px] overflow-hidden rounded-3xl border border-green-200/80 bg-gradient-to-br from-green-50 via-emerald-50/50 to-lime-50 p-6 shadow-sm dark:border-green-900/60 dark:from-green-950/70 dark:via-emerald-950/50 dark:to-green-900/40">
+            <div class="relative min-h-[320px] overflow-hidden rounded-3xl border border-green-200/80 bg-gradient-to-br from-green-50 via-emerald-50/50 to-lime-50 p-4 shadow-sm dark:border-green-900/60 dark:from-green-950/70 dark:via-emerald-950/50 dark:to-green-900/40 sm:min-h-[420px] sm:p-6">
                 {% if note.get_preview_url or note.preview %}
                 <div id="preview-img-container" class="relative">
                     <img id="note-preview-img"
@@ -35,9 +35,9 @@
                 </div>
                 {% endif %}
 
-                <div id="preview-fallback-card" class="{% if note.get_preview_url or note.preview %}hidden{% else %}flex{% endif %} flex-col items-center justify-center text-center p-8 min-h-[380px] rounded-2xl bg-white/90 border border-green-100 shadow-sm dark:bg-green-950/60 dark:border-green-800">
+                <div id="preview-fallback-card" class="{% if note.get_preview_url or note.preview %}hidden{% else %}flex{% endif %} flex-col items-center justify-center text-center p-6 min-h-[300px] sm:p-8 sm:min-h-[380px] rounded-2xl bg-white/90 border border-green-100 shadow-sm dark:bg-green-950/60 dark:border-green-800">
                     <!-- Illustrated document paper card -->
-                    <div class="relative w-44 h-56 rounded-xl border border-green-200 bg-gradient-to-b from-white to-green-50/60 shadow-lg p-4 flex flex-col justify-between dark:border-green-800 dark:from-green-900/60 dark:to-green-950">
+                    <div class="relative w-36 h-48 sm:w-44 sm:h-56 rounded-xl border border-green-200 bg-gradient-to-b from-white to-green-50/60 shadow-lg p-3 sm:p-4 flex flex-col justify-between dark:border-green-800 dark:from-green-900/60 dark:to-green-950">
                         <div class="flex items-center justify-between border-b border-green-100 pb-2 dark:border-green-800/80">
                             <span class="rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-bold text-red-700 dark:bg-red-950 dark:text-red-300">PDF</span>
                             <span class="text-[10px] font-semibold text-green-700 dark:text-green-300">{{ note.course_code }}</span>
@@ -52,8 +52,8 @@
                             <i class="fa-solid fa-file-lines text-2xl opacity-80"></i>
                         </div>
                     </div>
-                    <h4 class="mt-5 text-sm font-bold text-green-950 dark:text-green-100 max-w-xs">{{ note.title|truncatechars:45 }}</h4>
-                    <p class="mt-1 text-xs text-green-800/70 dark:text-green-200/70 max-w-xs">
+                    <h4 class="mt-4 text-xs sm:text-sm font-bold text-green-950 dark:text-green-100 max-w-xs">{{ note.title|truncatechars:45 }}</h4>
+                    <p class="mt-1 text-[11px] sm:text-xs text-green-800/70 dark:text-green-200/70 max-w-xs">
                         First-page preview is generated on upload. Unlock this note to view and download the complete study document.
                     </p>
                 </div>
@@ -63,7 +63,7 @@
         <!-- Details and actions -->
         <div class="space-y-5 lg:order-1">
 
-            <div class="rounded-2xl border border-green-100 bg-card p-6 shadow-sm dark:border-green-900/60 dark:bg-card-dark sm:p-8">
+            <div class="rounded-2xl border border-green-100 bg-card p-4 shadow-sm dark:border-green-900/60 dark:bg-card-dark sm:p-8">
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <div class="flex flex-wrap items-center gap-2">
                         <span class="rounded-full bg-green-100 px-3 py-1 text-xs font-bold text-green-800 dark:bg-green-900/50 dark:text-green-200">{{ note.course_code }}</span>
@@ -75,7 +75,7 @@
                     <!-- Role-based Edit & Delete buttons -->
                     <div class="flex items-center gap-2">
                         {% if is_owner and note.status != 'removed' %}
-                        <a href="{% url 'notes:edit' note.pk %}" class="inline-flex items-center gap-1.5 rounded-full border border-green-600 px-3.5 py-1 text-xs font-semibold text-green-700 hover:bg-green-50 dark:border-green-400 dark:text-green-300 dark:hover:bg-green-900/50">
+                        <a href="{% url 'notes:edit' note.pk %}" class="inline-flex items-center gap-1.5 rounded-full border border-green-600 px-3 py-1 text-xs font-semibold text-green-700 hover:bg-green-50 dark:border-green-400 dark:text-green-300 dark:hover:bg-green-900/50 sm:px-3.5">
                             <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0 1 15.75 21H5.25A2.25 2.25 0 0 1 3 18.75V8.25A2.25 2.25 0 0 1 5.25 6H10"/></svg>
                             Edit Note
                         </a>
@@ -85,7 +85,7 @@
                         {% if note.status != 'removed' %}
                         <form method="post" action="{% url 'notes:delete' note.pk %}" class="inline" onsubmit="return confirm('Are you sure you want to delete this note?');">
                             {% csrf_token %}
-                            <button type="submit" class="inline-flex items-center gap-1.5 rounded-full border border-red-300 px-3.5 py-1 text-xs font-semibold text-red-600 hover:bg-red-50 dark:border-red-800 dark:text-red-400 dark:hover:bg-red-950/30">
+                            <button type="submit" class="inline-flex items-center gap-1.5 rounded-full border border-red-300 px-3 py-1 text-xs font-semibold text-red-600 hover:bg-red-50 dark:border-red-800 dark:text-red-400 dark:hover:bg-red-950/30 sm:px-3.5">
                                 <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0"/></svg>
                                 Delete Note
                             </button>
@@ -95,7 +95,7 @@
                     </div>
                 </div>
 
-                <h1 class="mt-3 text-3xl font-bold leading-tight text-green-900 dark:text-green-50">{{ note.title }}</h1>
+                <h1 class="mt-3 text-2xl font-bold leading-tight text-green-900 dark:text-green-50 break-words sm:text-3xl">{{ note.title }}</h1>
 
                 <div class="mt-3 flex items-center gap-2">
                     <span class="flex">
