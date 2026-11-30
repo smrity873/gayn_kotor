@@ -100,8 +100,11 @@ DEFAULT_NOTE_PREVIEW_SVG = (
 
 def note_preview(request, pk):
     note = get_object_or_404(Note, pk=pk)
-    is_published = note.status in [Note.Status.APPROVED, Note.Status.UNVERIFIED]
-    if not (is_published or can_view_note(request.user, note)):
+    is_public_published = (
+        note.visibility == Note.Visibility.PUBLIC
+        and note.status in [Note.Status.APPROVED, Note.Status.UNVERIFIED]
+    )
+    if not (is_public_published or can_view_note(request.user, note)):
         raise Http404
 
     preview_url = note.get_preview_url()

@@ -93,11 +93,16 @@ class HollowSceneTemplateTests(TestCase):
         self.assertEqual(res.status_code, 200)
         content = res.content.decode("utf-8")
 
-        # SVG scene present
+        # SVG scene and interactive controls present
         self.assertIn('id="hollow-scene"', content)
         self.assertIn('id="hollow-nuts-group"', content)
         self.assertIn('id="squirrel-actor"', content)
         self.assertIn('id="replay-animation"', content)
+        self.assertIn('id="toggle-video-btn"', content)
+        self.assertIn('id="toggle-sound-btn"', content)
+        self.assertIn('id="interact-squirrel-btn"', content)
+        self.assertIn('id="hollow-cavity-interactive"', content)
+        self.assertIn('triggerSquirrelCheer', content)
         self.assertIn('prefers-reduced-motion', content)
         self.assertIn('hollow_last_seen', content)
         self.assertIn('balance-counter', content)

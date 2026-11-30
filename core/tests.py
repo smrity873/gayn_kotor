@@ -777,6 +777,14 @@ class HomePageViewTests(TestCase):
         self.assertContains(resp_auth, "Go to dashboard")
         self.assertNotContains(resp_auth, "Get started free")
 
+    def test_home_page_animated_counters(self):
+        resp = self.client.get(reverse("core:home"))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, 'id="platform-counters-section"')
+        self.assertContains(resp, 'class="counter-number')
+        self.assertContains(resp, 'data-target=')
+        self.assertContains(resp, 'animateCounterElement')
+
 
 class NavigationAndPolishTests(TestCase):
     def setUp(self):

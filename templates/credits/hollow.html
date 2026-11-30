@@ -9,12 +9,11 @@
     #game-container {
         position: relative;
         width: 100%;
-        height: 540px;
+        height: 72vh;
         max-height: 72vh;
         overflow: hidden;
         background: radial-gradient(circle at 70% 30%, #1e452a 0%, #0d2113 100%);
         isolation: isolate;
-        border-radius: 0 0 1.75rem 1.75rem;
         box-shadow: inset 0 -20px 40px rgba(0, 0, 0, 0.4), 0 10px 30px -10px rgba(16, 185, 129, 0.15);
     }
 
@@ -27,13 +26,16 @@
 
     @media (max-width: 480px) {
         #game-container {
-            height: 320px;
-            min-height: 280px;
+            height: 340px;
+            min-height: 290px;
         }
         .game-hud-controls {
-            right: 10px;
-            bottom: 10px;
+            right: 8px;
+            bottom: 8px;
             gap: 6px;
+            flex-wrap: wrap;
+            max-width: calc(100% - 16px);
+            justify-content: flex-end;
         }
         .hud-btn {
             padding: 6px 10px;
@@ -275,224 +277,6 @@
         <video id="hollow-banner-video" autoplay loop muted playsinline class="pointer-events-none absolute inset-0 z-0 h-full w-full object-cover opacity-85 transition-opacity duration-700">
             <source src="{% static 'images/video.mp4' %}" type="video/mp4">
         </video>
-        <!-- Ambient video overlay -->
-        <div class="pointer-events-none absolute inset-0 z-[1] bg-gradient-to-t from-black/80 via-black/30 to-black/50 backdrop-blur-[0.5px]"></div>
-
-        <!-- SVG Nut Hollow Scene -->
-        <svg id="hollow-scene" viewBox="0 0 800 500" class="relative z-[2] w-full h-full select-none" preserveAspectRatio="xMidYMid meet" aria-label="Nut Hollow interactive animated game scene">
-            <defs>
-                <!-- Sky gradient -->
-                <linearGradient id="skyGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stop-color="#0a1a0f" />
-                    <stop offset="45%" stop-color="#14341e" />
-                    <stop offset="85%" stop-color="#245a35" />
-                    <stop offset="100%" stop-color="#3b7a4a" />
-                </linearGradient>
-
-                <!-- Distant foliage -->
-                <linearGradient id="hillsGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stop-color="#194226" />
-                    <stop offset="100%" stop-color="#0e2415" />
-                </linearGradient>
-
-                <!-- Trunk gradient -->
-                <linearGradient id="trunkGrad" x1="0" y1="0" x2="1" y2="0">
-                    <stop offset="0%" stop-color="#2c160a" />
-                    <stop offset="30%" stop-color="#4a2814" />
-                    <stop offset="65%" stop-color="#5a341a" />
-                    <stop offset="90%" stop-color="#381d0c" />
-                    <stop offset="100%" stop-color="#220f06" />
-                </linearGradient>
-
-                <!-- Hollow cavity gradient -->
-                <radialGradient id="hollowDepth" cx="42%" cy="48%" r="52%">
-                    <stop offset="0%" stop-color="#070302" />
-                    <stop offset="65%" stop-color="#160904" />
-                    <stop offset="100%" stop-color="#31190d" />
-                </radialGradient>
-
-                <!-- Golden Aura Gradient -->
-                <radialGradient id="goldenAuraGrad" cx="50%" cy="50%" r="50%">
-                    <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.6" />
-                    <stop offset="60%" stop-color="#d97706" stop-opacity="0.25" />
-                    <stop offset="100%" stop-color="#b45309" stop-opacity="0" />
-                </radialGradient>
-
-                <!-- Firefly Light Gradient -->
-                <radialGradient id="fireflyGlow" cx="50%" cy="50%" r="50%">
-                    <stop offset="0%" stop-color="#ffffff" stop-opacity="1" />
-                    <stop offset="40%" stop-color="#fef08a" stop-opacity="0.8" />
-                    <stop offset="80%" stop-color="#a3e635" stop-opacity="0.3" />
-                    <stop offset="100%" stop-color="#65a30d" stop-opacity="0" />
-                </radialGradient>
-
-                <!-- Acorn symbol with enhanced 3D lighting -->
-                <g id="acorn-symbol">
-                    <!-- Cap -->
-                    <path d="M -9 -3 Q 0 -13 9 -3 Q 0 -4 -9 -3 Z" fill="#582a0b" />
-                    <path d="M 0 -11 Q 3 -16 5 -15" stroke="#3e1a06" stroke-width="2.2" fill="none" stroke-linecap="round" />
-                    <!-- Cap Crosshatch texture -->
-                    <path d="M -6 -4 Q 0 -9 6 -4" stroke="#78350f" stroke-width="0.9" fill="none" opacity="0.6" />
-                    <path d="M -4 -7 Q 0 -10 4 -7" stroke="#78350f" stroke-width="0.8" fill="none" opacity="0.5" />
-                    <!-- Body -->
-                    <path d="M -8 -2 C -8 8 0 14 0 14 C 0 14 8 8 8 -2 Z" fill="#d97706" />
-                    <!-- 3D Shadow -->
-                    <path d="M 1 0 C 4 4 6 8 5 13 C 2 13 0 14 0 14 C 0 14 8 8 8 -2 Z" fill="#b45309" opacity="0.5" />
-                    <!-- Highlight -->
-                    <path d="M -6 0 C -6 6 -2 10 -2 10" stroke="#fef08a" stroke-width="1.4" fill="none" opacity="0.85" stroke-linecap="round" />
-                </g>
-
-                <!-- Sparkle star -->
-                <g id="sparkle-symbol">
-                    <path d="M 0 -12 Q 0 0 12 0 Q 0 0 0 12 Q 0 0 -12 0 Q 0 0 0 -12 Z" fill="#fef08a" />
-                    <circle cx="0" cy="0" r="2.5" fill="#ffffff" />
-                </g>
-
-                <!-- Leaf Symbol -->
-                <g id="leaf-symbol">
-                    <path d="M 0 0 C 8 -10 16 -8 20 0 C 16 10 8 12 0 0 Z" fill="#d97706" opacity="0.8" />
-                    <line x1="2" y1="0" x2="18" y2="0" stroke="#92400e" stroke-width="0.8" />
-                </g>
-            </defs>
-
-            <!-- Background Sky & Forest -->
-            <rect id="sky-bg-rect" width="800" height="500" fill="url(#skyGrad)" opacity="0.3" />
-
-            <!-- Sunbeams & Ambient Forest Glow -->
-            <circle cx="700" cy="70" r="160" fill="#fef3c7" opacity="0.14" />
-            <polygon points="700,70 160,500 360,500" fill="#fef3c7" opacity="0.04" />
-            <polygon points="700,70 380,500 620,500" fill="#fef3c7" opacity="0.035" />
-
-            <!-- Distant hills -->
-            <path d="M -20 370 Q 200 290 480 360 T 820 330 L 820 500 L -20 500 Z" fill="url(#hillsGrad)" opacity="0.85" />
-
-            <!-- Ambient Drifting Fireflies -->
-            <circle cx="210" cy="220" r="14" fill="url(#fireflyGlow)" class="firefly-1" />
-            <circle cx="620" cy="180" r="12" fill="url(#fireflyGlow)" class="firefly-2" />
-            <circle cx="380" cy="380" r="16" fill="url(#fireflyGlow)" class="firefly-3" />
-            <circle cx="510" cy="290" r="11" fill="url(#fireflyGlow)" class="firefly-4" />
-            <circle cx="150" cy="390" r="13" fill="url(#fireflyGlow)" class="firefly-2" />
-
-            <!-- Falling Leaves Drift Layer -->
-            <g class="falling-leaf" style="animation-delay: 0s;">
-                <use href="#leaf-symbol" x="650" y="20" transform="scale(0.8)" />
-            </g>
-            <g class="falling-leaf" style="animation-delay: 4.5s; animation-duration: 16s;">
-                <use href="#leaf-symbol" x="520" y="-10" transform="scale(0.65) rotate(45)" />
-            </g>
-            <g class="falling-leaf" style="animation-delay: 9s; animation-duration: 18s;">
-                <use href="#leaf-symbol" x="720" y="40" transform="scale(0.7) rotate(-30)" />
-            </g>
-
-            <!-- Tree Trunk -->
-            <path d="M 120 500 Q 140 340 170 230 Q 190 120 220 0 L 330 0 Q 300 130 320 250 Q 340 370 380 500 Z" fill="url(#trunkGrad)" />
-            <!-- Bark texture lines -->
-            <path d="M 165 470 Q 180 350 200 240" stroke="#251207" stroke-width="3" fill="none" opacity="0.6" />
-            <path d="M 285 480 Q 275 360 265 240" stroke="#1f0e05" stroke-width="4" fill="none" opacity="0.7" />
-            <path d="M 230 180 Q 240 90 250 10" stroke="#2a1408" stroke-width="3" fill="none" opacity="0.5" />
-            <path d="M 340 450 Q 330 340 310 260" stroke="#1c0b04" stroke-width="2.5" fill="none" opacity="0.6" />
-
-            <!-- Big Branch extending right (where squirrel sits) -->
-            <path d="M 315 220 Q 430 180 570 205 Q 440 235 325 260 Z" fill="#3e2311" />
-            <path d="M 335 240 Q 430 205 520 215" stroke="#241106" stroke-width="2" fill="none" opacity="0.6" />
-
-            <!-- Hollow Cavity Glow (Milestone / Aura Ring) -->
-            <circle id="hollow-aura" cx="245" cy="285" r="75" fill="url(#goldenAuraGrad)" class="hollow-golden-aura" opacity="0.4" />
-
-            <!-- Outer hollow border/wood lip -->
-            <ellipse cx="245" cy="285" rx="54" ry="70" fill="#381d0c" />
-            <!-- Inner cavity -->
-            <ellipse cx="245" cy="285" rx="46" ry="60" fill="url(#hollowDepth)" />
-            <!-- Hollow bottom wooden ledge -->
-            <path d="M 202 320 Q 245 344 288 320 Q 245 332 202 320 Z" fill="#5a341a" />
-
-            <!-- Group for nuts drawn in and around the hollow (up to 30) -->
-            <g id="hollow-nuts-group"></g>
-
-            <!-- Foreground grass & meadow roots -->
-            <path d="M -10 435 Q 180 405 380 430 Q 580 455 810 415 L 810 500 L -10 500 Z" fill="#1b4325" />
-            <path d="M 80 455 Q 220 435 370 465 Q 550 490 810 445 L 810 500 L 80 500 Z" fill="#14361c" />
-
-            <!-- Sprawling Roots -->
-            <path d="M 140 480 Q 90 490 30 500 L 80 500 Q 120 492 160 485 Z" fill="#3e2311" />
-            <path d="M 350 480 Q 430 490 500 500 L 440 500 Q 390 490 330 485 Z" fill="#3e2311" />
-
-            <!-- Interactive Squirrel Character -->
-            <g id="squirrel-actor" transform="translate(440, 310)" class="squirrel-idle-breathe">
-                <!-- Tail with sway animation -->
-                <g class="tail-sway">
-                    <path d="M 45 45 C 75 40 102 12 96 -18 C 90 -48 52 -62 42 -46 C 32 -30 44 10 28 45 Z" fill="#b45309" />
-                    <!-- Tail fluff inner with golden accent -->
-                    <path d="M 48 35 C 72 30 88 8 84 -15 C 80 -38 54 -48 46 -36 Z" fill="#d97706" />
-                    <path d="M 46 22 C 60 18 72 0 68 -15" stroke="#fcd34d" stroke-width="1.8" fill="none" opacity="0.65" stroke-linecap="round" />
-                </g>
-
-                <!-- Back Foot -->
-                <ellipse cx="20" cy="72" rx="14" ry="7" fill="#78350f" />
-
-                <!-- Squirrel Body -->
-                <ellipse cx="32" cy="46" rx="22" ry="28" fill="#b45309" transform="rotate(-10 32 46)" />
-                <!-- Cream Belly -->
-                <ellipse cx="24" cy="48" rx="14" ry="20" fill="#fef3c7" transform="rotate(-8 24 48)" />
-
-                <!-- Front Foot -->
-                <ellipse cx="38" cy="73" rx="14" ry="7" fill="#78350f" />
-
-                <!-- Squirrel Head -->
-                <circle cx="20" cy="14" r="18" fill="#b45309" />
-
-                <!-- Squirrel Ears with twitch -->
-                <g class="ear-left">
-                    <polygon points="12,0 16,-15 23,2" fill="#92400e" />
-                    <polygon points="14,-2 17,-12 21,-1" fill="#fde68a" />
-                </g>
-                <g class="ear-right">
-                    <polygon points="22,-1 27,-14 33,2" fill="#92400e" />
-                    <polygon points="24,-1 28,-11 31,1" fill="#fde68a" />
-                </g>
-
-                <!-- Cheeks & Snout -->
-                <ellipse cx="12" cy="18" rx="8" ry="7" fill="#fde68a" />
-                <!-- Tiny Nose -->
-                <circle cx="6" cy="16" r="3" fill="#451a03" />
-
-                <!-- Interactive Eye (Tracks Mouse Position) -->
-                <circle cx="18" cy="11" r="5" fill="#1c1917" />
-                <!-- Eye Pupil & Glints that track cursor -->
-                <g id="squirrel-eye-pupil" transform="translate(0, 0)">
-                    <circle cx="18" cy="11" r="2.8" fill="#09090b" />
-                    <circle cx="16.5" cy="9.5" r="1.6" fill="#ffffff" />
-                    <circle cx="19.2" cy="12.2" r="0.75" fill="#ffffff" />
-                </g>
-
-                <!-- Arms / Paws holding an acorn -->
-                <g id="squirrel-paws">
-                    <ellipse cx="16" cy="36" rx="6" ry="4" fill="#92400e" transform="rotate(-15 16 36)" />
-                    <!-- Nut held in paws -->
-                    <use href="#acorn-symbol" x="12" y="38" transform="scale(0.85)" />
-                </g>
-
-                <!-- Interactive Speech / Heart Bubble -->
-                <g id="squirrel-click-bubble" opacity="0" transform="translate(10, -45)">
-                    <rect x="-15" y="-12" width="36" height="24" rx="12" fill="#ffffff" filter="drop-shadow(0 2px 5px rgba(0,0,0,0.3))" />
-                    <polygon points="0,12 8,12 2,18" fill="#ffffff" />
-                    <text x="3" y="5" font-size="14" text-anchor="middle">❤️</text>
-                </g>
-            </g>
-
-            <!-- Flying nuts group during animations -->
-            <g id="flying-nuts-layer"></g>
-
-            <!-- Sparkles Layer for PURCHASE celebration -->
-            <g id="sparkles-layer" transform="translate(460, 310)"></g>
-
-            <!-- Floating Transaction Amount Layer -->
-            <g id="tx-badge-layer" transform="translate(245, 270)"></g>
-
-            <!-- Canopy Leafy Overhang with layered depth -->
-            <path d="M 0 0 L 800 0 L 800 65 Q 720 125 640 55 Q 560 135 480 65 Q 400 125 320 55 Q 240 135 160 55 Q 80 115 0 45 Z" fill="#102e18" />
-            <path d="M 0 0 L 800 0 L 800 40 Q 700 85 620 35 Q 520 90 420 40 Q 320 85 220 35 Q 120 80 0 30 Z" fill="#1b4d27" opacity="0.9" />
-        </svg>
 
         <!-- Overlay Title -->
         <div class="pointer-events-none absolute left-6 top-5 z-10 sm:left-8 sm:top-6">
@@ -537,20 +321,24 @@
         </div>
 
         <!-- Interactive HUD Controls Bar (Bottom Right) -->
-        <div class="game-hud-controls">
-            <!-- Video Toggle -->
-            <button id="toggle-video-btn" type="button" onclick="toggleHollowVideo()" class="hud-btn" aria-label="Toggle Nut Hollow animation video background">
-                <i class="fa-solid fa-film"></i> <span id="video-btn-label" class="hidden sm:inline">Video</span>
-            </button>
+        <!-- <div class="game-hud-controls" role="toolbar" aria-label="Game World Controls">
+            Video Toggle -->
+            <!-- <button id="toggle-video-btn" type="button" onclick="toggleHollowVideo()" class="hud-btn border-emerald-400/60 text-emerald-300" aria-label="Toggle Nut Hollow animation video background">
+                <i class="fa-solid fa-film"></i> <span id="video-btn-label" class="hidden sm:inline">Video (On)</span>
+            </button> -->
             <!-- Audio FX Toggle -->
-            <button id="toggle-sound-btn" type="button" class="hud-btn" aria-label="Toggle game audio sound effects">
+            <!-- <button id="toggle-sound-btn" type="button" class="hud-btn border-emerald-400/60 text-emerald-300" aria-label="Toggle game audio sound effects">
                 <span id="sound-icon"><i class="fa-solid fa-volume-high"></i></span> <span id="sound-label" class="hidden sm:inline">Sound</span>
-            </button>
+            </button> -->
             <!-- Replay Button -->
-            <button id="replay-animation" type="button" class="hud-btn" aria-label="Replay recent credit animation">
-                <i class="fa-solid fa-rotate-right"></i> <span>Replay</span>
-            </button>
-        </div>
+            <!-- <button id="replay-animation" type="button" class="hud-btn" aria-label="Replay recent credit animation">
+                <i class="fa-solid fa-rotate-right"></i> <span class="hidden sm:inline">Replay</span>
+            </button> -->
+            <!-- Pet Squirrel Button -->
+            <!-- <button id="interact-squirrel-btn" type="button" class="hud-btn" aria-label="Pet squirrel and celebrate">
+                <i class="fa-solid fa-heart text-rose-400"></i> <span id="interact-btn-label" class="hidden sm:inline">Pet Squirrel</span>
+            </button> -->
+        <!-- </div> -->
     </div>
 
     <!-- Mobile Balance Card (Small Screens) -->
@@ -648,18 +436,27 @@ window.toggleHollowVideo = function () {
     const vid = document.getElementById("hollow-banner-video");
     const skyRect = document.getElementById("sky-bg-rect");
     const label = document.getElementById("video-btn-label");
+    const btn = document.getElementById("toggle-video-btn");
     if (!vid) return;
     if (vid.classList.contains("opacity-0")) {
         vid.classList.remove("opacity-0");
         vid.classList.add("opacity-85");
         if (skyRect) skyRect.setAttribute("opacity", "0.3");
         if (label) label.textContent = "Video (On)";
+        if (btn) {
+            btn.classList.add("border-emerald-400/60", "text-emerald-300");
+            btn.classList.remove("opacity-70");
+        }
         vid.play().catch(function () {});
     } else {
         vid.classList.remove("opacity-85");
         vid.classList.add("opacity-0");
         if (skyRect) skyRect.setAttribute("opacity", "1");
         if (label) label.textContent = "Video (Off)";
+        if (btn) {
+            btn.classList.remove("border-emerald-400/60", "text-emerald-300");
+            btn.classList.add("opacity-70");
+        }
         vid.pause();
     }
 };
@@ -720,6 +517,15 @@ window.toggleHollowVideo = function () {
         if (!soundIcon) return;
         soundIcon.innerHTML = soundEnabled ? '<i class="fa-solid fa-volume-high"></i>' : '<i class="fa-solid fa-volume-xmark"></i>';
         if (soundLabel) soundLabel.textContent = soundEnabled ? "Sound" : "Muted";
+        if (soundBtn) {
+            if (soundEnabled) {
+                soundBtn.classList.add("border-emerald-400/60", "text-emerald-300");
+                soundBtn.classList.remove("opacity-70");
+            } else {
+                soundBtn.classList.remove("border-emerald-400/60", "text-emerald-300");
+                soundBtn.classList.add("opacity-70");
+            }
+        }
     }
     updateSoundButton();
 
@@ -833,28 +639,72 @@ window.toggleHollowVideo = function () {
         });
     }
 
-    // Interactive Squirrel Click / Tap Interaction
-    if (squirrelActor) {
-        squirrelActor.addEventListener("click", function () {
-            if (isReducedMotion()) return;
-            playSquirrelChirp();
-            squirrelActor.classList.remove("squirrel-joy-spin", "squirrel-bounce");
+    // Interactive Squirrel Cheer / Pet Celebration
+    function triggerSquirrelCheer() {
+        if (isReducedMotion()) return;
+        playSquirrelChirp();
+        const interactBtn = document.getElementById("interact-squirrel-btn");
+        if (interactBtn) {
+            const heart = interactBtn.querySelector(".fa-heart");
+            if (heart) {
+                heart.classList.add("scale-125");
+                setTimeout(() => heart.classList.remove("scale-125"), 300);
+            }
+        }
+        if (squirrelActor) {
+            squirrelActor.classList.remove("squirrel-joy-spin", "squirrel-bounce", "squirrel-deposit", "squirrel-retrieve");
             void squirrelActor.offsetWidth;
             squirrelActor.classList.add("squirrel-joy-spin");
+        }
+        triggerSparkles();
 
-            if (clickBubble) {
-                clickBubble.style.opacity = "1";
-                clickBubble.style.transition = "opacity 0.2s, transform 0.4s";
-                clickBubble.setAttribute("transform", "translate(10, -55)");
-                setTimeout(function () {
-                    clickBubble.style.opacity = "0";
-                    clickBubble.setAttribute("transform", "translate(10, -45)");
-                }, 1400);
-            }
-
+        if (clickBubble) {
+            clickBubble.style.opacity = "1";
+            clickBubble.style.transition = "opacity 0.2s, transform 0.4s";
+            clickBubble.setAttribute("transform", "translate(10, -55)");
             setTimeout(function () {
-                squirrelActor.classList.remove("squirrel-joy-spin");
-            }, 950);
+                clickBubble.style.opacity = "0";
+                clickBubble.setAttribute("transform", "translate(10, -45)");
+            }, 1400);
+        }
+
+        setTimeout(function () {
+            if (squirrelActor) squirrelActor.classList.remove("squirrel-joy-spin");
+        }, 950);
+    }
+
+    if (squirrelActor) {
+        squirrelActor.addEventListener("click", triggerSquirrelCheer);
+        squirrelActor.addEventListener("touchstart", function () {
+            triggerSquirrelCheer();
+        }, { passive: true });
+    }
+
+    const interactSquirrelBtn = document.getElementById("interact-squirrel-btn");
+    if (interactSquirrelBtn) {
+        interactSquirrelBtn.addEventListener("click", triggerSquirrelCheer);
+    }
+
+    // Interactive Tree Hollow Cavity Click
+    const hollowCavity = document.getElementById("hollow-cavity-interactive");
+    if (hollowCavity) {
+        hollowCavity.addEventListener("click", function () {
+            playWoodPopSound();
+            if (hollowAura) {
+                hollowAura.style.opacity = "1";
+                hollowAura.style.transition = "opacity 0.2s";
+                setTimeout(() => {
+                    hollowAura.style.opacity = (targetBalance > 20) ? "0.8" : "0.3";
+                }, 600);
+            }
+            if (hollowNutsGroup) {
+                const nuts = hollowNutsGroup.querySelectorAll("use");
+                nuts.forEach((n, idx) => {
+                    const pos = NUT_POSITIONS[idx % NUT_POSITIONS.length];
+                    const rot = ((idx * 47) % 50) - 25 + (Math.random() * 8 - 4);
+                    n.setAttribute("transform", `rotate(${rot.toFixed(1)} ${pos.x} ${pos.y})`);
+                });
+            }
         });
     }
 
@@ -1169,14 +1019,40 @@ window.toggleHollowVideo = function () {
         if (replayBtn) {
             replayBtn.addEventListener("click", function () {
                 if (isProcessingQueue) return;
-                const replayEvent = newestEntry || { amount: 10, reason: "PURCHASE" };
-                const prev = Math.max(0, targetBalance - replayEvent.amount);
+                const rotIcon = replayBtn.querySelector(".fa-rotate-right");
+                if (rotIcon) {
+                    rotIcon.classList.add("fa-spin");
+                    setTimeout(() => rotIcon.classList.remove("fa-spin"), 1200);
+                }
+
+                let replayEvent = newestEntry;
+                let fromVal = 0;
+                let toVal = targetBalance;
+
+                if (replayEvent && targetBalance > 0) {
+                    fromVal = Math.max(0, targetBalance - Math.abs(replayEvent.amount));
+                    toVal = targetBalance;
+                } else {
+                    // Demo celebration for 0-balance or clean ledger
+                    replayEvent = { amount: 10, reason: "PURCHASE" };
+                    fromVal = 0;
+                    toVal = Math.max(targetBalance, 10);
+                }
+
                 animationQueue.push({
                     event: replayEvent,
-                    fromBal: prev,
-                    toBal: targetBalance
+                    fromBal: fromVal,
+                    toBal: toVal
                 });
                 processQueue();
+            });
+        }
+
+        // Connect Video Toggle Click for user audio context initiation
+        const videoBtn = document.getElementById("toggle-video-btn");
+        if (videoBtn) {
+            videoBtn.addEventListener("click", function () {
+                getAudioContext();
             });
         }
     }

@@ -310,30 +310,112 @@ startHeroAutoRotate();
 </script>
 
 <!-- PLATFORM COUNTERS -->
-<section class="mx-auto mb-16 max-w-6xl px-4 sm:px-6">
+<section id="platform-counters-section" class="mx-auto mb-16 max-w-6xl px-4 sm:px-6">
     <div class="grid grid-cols-2 gap-3 rounded-3xl border border-green-100 bg-white p-3.5 shadow-sm dark:border-green-900/60 dark:bg-card-dark sm:grid-cols-4 sm:gap-4 sm:p-8">
         <div class="p-2 sm:p-3 text-center">
             <i class="fa-solid fa-file-lines mb-2 block text-xl sm:text-2xl text-green-600 dark:text-green-400"></i>
-            <p class="text-2xl font-black text-green-700 dark:text-green-400 sm:text-4xl">{{ counters.notes_count }}</p>
+            <p class="counter-number text-2xl font-black text-green-700 dark:text-green-400 sm:text-4xl transition-transform duration-300" data-target="{{ counters.notes_count|default:0 }}">{{ counters.notes_count }}</p>
             <p class="mt-1 text-[11px] font-semibold uppercase tracking-wider text-green-900/60 dark:text-green-100/60 sm:text-xs">Study Notes</p>
         </div>
         <div class="p-2 sm:p-3 text-center">
             <i class="fa-solid fa-user-graduate mb-2 block text-xl sm:text-2xl text-emerald-600 dark:text-emerald-400"></i>
-            <p class="text-2xl font-black text-emerald-700 dark:text-emerald-400 sm:text-4xl">{{ counters.students_count }}</p>
+            <p class="counter-number text-2xl font-black text-emerald-700 dark:text-emerald-400 sm:text-4xl transition-transform duration-300" data-target="{{ counters.students_count|default:0 }}">{{ counters.students_count }}</p>
             <p class="mt-1 text-[11px] font-semibold uppercase tracking-wider text-green-900/60 dark:text-green-100/60 sm:text-xs">Active Students</p>
         </div>
         <div class="p-2 sm:p-3 text-center">
             <i class="fa-solid fa-handshake-angle mb-2 block text-xl sm:text-2xl text-blue-600 dark:text-blue-400"></i>
-            <p class="text-2xl font-black text-blue-700 dark:text-blue-400 sm:text-4xl">{{ counters.swaps_count }}</p>
+            <p class="counter-number text-2xl font-black text-blue-700 dark:text-blue-400 sm:text-4xl transition-transform duration-300" data-target="{{ counters.swaps_count|default:0 }}">{{ counters.swaps_count }}</p>
             <p class="mt-1 text-[11px] font-semibold uppercase tracking-wider text-green-900/60 dark:text-green-100/60 sm:text-xs">Skill Swaps</p>
         </div>
         <div class="p-2 sm:p-3 text-center">
             <i class="fa-solid fa-coins mb-2 block text-xl sm:text-2xl text-amber-500 dark:text-amber-400"></i>
-            <p class="text-2xl font-black text-amber-600 dark:text-amber-400 sm:text-4xl">{{ counters.nuts_circulating }}</p>
+            <p class="counter-number text-2xl font-black text-amber-600 dark:text-amber-400 sm:text-4xl transition-transform duration-300" data-target="{{ counters.nuts_circulating|default:0 }}">{{ counters.nuts_circulating }}</p>
             <p class="mt-1 text-[11px] font-semibold uppercase tracking-wider text-green-900/60 dark:text-green-100/60 sm:text-xs">Nuts In System</p>
         </div>
     </div>
 </section>
+
+<script>
+(function () {
+    "use strict";
+
+    function animateCounterElement(el, target, duration) {
+        if (target <= 0) {
+            el.textContent = "0";
+            return;
+        }
+
+        const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        if (prefersReducedMotion) {
+            el.textContent = target.toLocaleString();
+            return;
+        }
+
+        const startTime = performance.now();
+        const startVal = 0;
+
+        function update(now) {
+            const elapsed = now - startTime;
+            const progress = Math.min(elapsed / duration, 1);
+            // Ease-out cubic
+            const ease = 1 - Math.pow(1 - progress, 3);
+            const current = Math.floor(startVal + (target - startVal) * ease);
+
+            el.textContent = current.toLocaleString();
+
+            if (progress < 1) {
+                requestAnimationFrame(update);
+            } else {
+                el.textContent = target.toLocaleString();
+                // Brief rewarding celebration bounce
+                el.classList.add("scale-110");
+                setTimeout(function () {
+                    el.classList.remove("scale-110");
+                }, 300);
+            }
+        }
+
+        requestAnimationFrame(update);
+    }
+
+    function initHomeCounters() {
+        const section = document.getElementById("platform-counters-section");
+        const elements = document.querySelectorAll(".counter-number");
+        if (!elements.length) return;
+
+        let hasAnimated = false;
+
+        function runCounters() {
+            if (hasAnimated) return;
+            hasAnimated = true;
+            elements.forEach(function (el) {
+                const target = parseInt(el.getAttribute("data-target") || el.textContent.replace(/[^0-9]/g, ""), 10) || 0;
+                animateCounterElement(el, target, 1600);
+            });
+        }
+
+        if ("IntersectionObserver" in window && section) {
+            const observer = new IntersectionObserver(function (entries) {
+                entries.forEach(function (entry) {
+                    if (entry.isIntersecting) {
+                        runCounters();
+                        observer.disconnect();
+                    }
+                });
+            }, { threshold: 0.15 });
+            observer.observe(section);
+        } else {
+            runCounters();
+        }
+    }
+
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", initHomeCounters);
+    } else {
+        initHomeCounters();
+    }
+})();
+</script>
 
 <!-- ANIMATED SQUIRREL KNOWLEDGE GROVE -->
 <section class="mx-auto mb-16 max-w-6xl px-4 sm:px-6">
