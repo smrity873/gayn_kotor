@@ -105,3 +105,54 @@ class CampusCRManagementTests(TestCase):
 
         self.assertFalse(self.m1.is_cr)
         self.assertTrue(self.m2.is_cr)
+
+    def test_teacher_cannot_be_appointed_as_cr(self):
+        # Even if a teacher somehow has a membership in a batch
+        teacher_m, _ = BatchMembership.objects.get_or_create(
+            user=self.teacher,
+            batch=self.batch,
+            defaults={"status": BatchMembership.Status.APPROVED},
+        )
+        self.client.force_login(self.teacher)
+
+        # Attempt via change_cr
+        res = self.client.post(
+            reverse("campus:change_cr", args=[self.batch.id]),
+            {"membership_id": str(teacher_m.id)},
+        )
+        self.assertRedirects(res, reverse("campus:manage"))
+        teacher_m.refresh_from_db()
+        self.assertFalse(teacher_m.is_cr)
+
+        # Attempt via membership_action make_cr
+        res2 = self.client.post(
+            reverse("campus:membership_action", args=[teacher_m.id]),
+            {"action": "make_cr"},
+        )
+        self.assertEqual(res2.status_code, 403)
+        teacher_m.refresh_from_db()
+        self.assertFalse(teacher_m.is_cr)
+
+    def test_teacher_cannot_suspend_self(self):
+        teacher_m, _ = BatchMembership.objects.get_or_create(
+            user=self.teacher,
+            batch=self.batch,
+            defaults={"status": BatchMembership.Status.APPROVED},
+        )
+        self.client.force_login(self.teacher)
+
+        res = self.client.post(
+            reverse("campus:membership_action", args=[teacher_m.id]),
+            {"action": "suspend", "reason": "Self suspension attempt"},
+        )
+        self.assertEqual(res.status_code, 403)
+        self.teacher.refresh_from_db()
+        self.assertTrue(self.teacher.is_active)
+
+    def test_manage_page_separates_teacher_and_students(self):
+        self.client.force_login(self.teacher)
+        res = self.client.get(reverse("campus:manage"))
+        self.assertEqual(res.status_code, 200)
+        self.assertContains(res, "Designated Class Teacher")
+        self.assertContains(res, self.teacher.username)
+        self.assertContains(res, "Student Members")

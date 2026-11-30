@@ -34,9 +34,15 @@ def manage(request):
     for batch in batches:
         memberships = batch.memberships.select_related("user").order_by("user__first_name")
         approved_members = list(memberships.filter(status=BatchMembership.Status.APPROVED))
-        current_cr = next((m for m in approved_members if m.is_cr), None)
+        # Teachers are kept separate from student members
+        student_members = [
+            m for m in approved_members
+            if m.user.role == User.Role.STUDENT and m.user_id != batch.class_teacher_id
+        ]
+        current_cr = next((m for m in student_members if m.is_cr), None)
         items.append({
             "batch": batch,
+            "class_teacher": batch.class_teacher,
             "is_teacher": (user.is_superuser or batch.class_teacher_id == user.pk),
             "is_cr": (
                 hasattr(user, "membership")
@@ -44,8 +50,8 @@ def manage(request):
                 and user.membership.is_cr
             ),
             "current_cr": current_cr,
-            "pending": memberships.filter(status=BatchMembership.Status.PENDING),
-            "members": approved_members,
+            "pending": memberships.filter(status=BatchMembership.Status.PENDING).exclude(user_id=batch.class_teacher_id),
+            "members": student_members,
         })
     return render(request, "campus/manage.html", {"items": items})
 
@@ -81,6 +87,10 @@ def change_batch_cr(request, batch_id):
             batch=batch,
             status=BatchMembership.Status.APPROVED,
         )
+        if target_membership.user.role != User.Role.STUDENT or target_membership.user_id == batch.class_teacher_id:
+            messages.error(request, "A teacher cannot be appointed as Class Representative.")
+            return redirect(request.POST.get("next") or "campus:manage")
+
         if not target_membership.user.is_active:
             messages.error(request, "Cannot appoint a suspended student as CR.")
             return redirect(request.POST.get("next") or "campus:manage")
@@ -163,6 +173,8 @@ def membership_action(request, pk):
                 reverse("core:home"),
             )
         elif action == "make_cr" and membership.status == BatchMembership.Status.APPROVED:
+            if target_user.role != User.Role.STUDENT or target_user.pk == batch.class_teacher_id:
+                raise PermissionDenied("Teachers cannot be appointed as Class Representative.")
             previous_crs = list(
                 BatchMembership.objects.filter(batch=batch, is_cr=True)
                 .exclude(pk=membership.pk)
@@ -198,6 +210,8 @@ def membership_action(request, pk):
                 )
 
     elif action == "suspend":
+        if target_user.pk == user.pk:
+            raise PermissionDenied("You cannot suspend your own account.")
         if target_user.role == User.Role.LECTURER and not user.is_superuser:
             raise PermissionDenied
         if batch.class_teacher_id == target_user.pk:

@@ -547,3 +547,17 @@ class ImprovementsFeaturesTests(TestCase):
         self.assertFalse(pending_note.reward_paid)
         self.assertEqual(pending_note.status, Note.Status.REMOVED)
 
+    def test_public_note_preview_accessible_to_unauthenticated_user(self):
+        # Unauthenticated client
+        unauth_client = Client()
+        resp = unauth_client.get(reverse("notes:preview", args=[self.note.pk]))
+        # Should be accessible (200 or 302 if redirecting to storage url), not 404 or 403 or 500
+        self.assertIn(resp.status_code, [200, 302])
+
+    def test_note_detail_requires_authentication(self):
+        unauth_client = Client()
+        resp = unauth_client.get(reverse("notes:detail", args=[self.note.pk]))
+        # Must redirect to login page
+        self.assertEqual(resp.status_code, 302)
+        self.assertIn("/accounts/login/", resp["Location"])
+

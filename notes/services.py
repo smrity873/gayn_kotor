@@ -240,7 +240,10 @@ def visible_notes(user):
         status__in=[Note.Status.APPROVED, Note.Status.UNVERIFIED]
     ).select_related("owner", "department", "batch")
 
-    if user.is_superuser or user.role == User.Role.LECTURER:
+    if not getattr(user, "is_authenticated", False):
+        return published.filter(visibility=Note.Visibility.PUBLIC)
+
+    if user.is_superuser or getattr(user, "role", None) == User.Role.LECTURER:
         return published
 
     allowed = Q(visibility=Note.Visibility.PUBLIC) | Q(owner=user)
