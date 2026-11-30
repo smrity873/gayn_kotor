@@ -6,7 +6,7 @@ from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Avg, Count, F
-from django.http import FileResponse, Http404
+from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.clickjacking import xframe_options_sameorigin
@@ -88,9 +88,20 @@ def note_list(request):
     return render(request, "notes/list.html", context)
 
 
+DEFAULT_NOTE_PREVIEW_SVG = (
+    b'<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300" viewBox="0 0 400 300">'
+    b'<rect width="400" height="300" fill="#f0fdf4"/>'
+    b'<path d="M160 90 h80 v120 h-80 z" fill="#15803d" opacity="0.3"/>'
+    b'<circle cx="200" cy="140" r="24" fill="#16a34a" opacity="0.5"/>'
+    b'<text x="200" y="240" font-family="sans-serif" font-size="14" font-weight="bold" fill="#166534" text-anchor="middle">Gyan Kotor Study Note</text>'
+    b'</svg>'
+)
+
+
 def note_preview(request, pk):
     note = get_object_or_404(Note, pk=pk)
-    if not can_view_note(request.user, note):
+    is_published = note.status in [Note.Status.APPROVED, Note.Status.UNVERIFIED]
+    if not (is_published or can_view_note(request.user, note)):
         raise Http404
 
     preview_url = note.get_preview_url()
@@ -110,7 +121,10 @@ def note_preview(request, pk):
             return response
         except Exception:
             pass
-    raise Http404
+
+    response = HttpResponse(DEFAULT_NOTE_PREVIEW_SVG, content_type="image/svg+xml")
+    response["Cache-Control"] = "public, max-age=86400"
+    return response
 
 
 @login_required

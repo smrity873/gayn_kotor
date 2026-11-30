@@ -270,9 +270,16 @@
 </style>
 
 <section>
-    <div id="game-container">
+    <div id="game-container" class="relative">
+        <!-- Embedded Nut Hollow Animation Video -->
+        <video id="hollow-banner-video" autoplay loop muted playsinline class="pointer-events-none absolute inset-0 z-0 h-full w-full object-cover opacity-85 transition-opacity duration-700">
+            <source src="{% static 'images/video.mp4' %}" type="video/mp4">
+        </video>
+        <!-- Ambient video overlay -->
+        <div class="pointer-events-none absolute inset-0 z-[1] bg-gradient-to-t from-black/80 via-black/30 to-black/50 backdrop-blur-[0.5px]"></div>
+
         <!-- SVG Nut Hollow Scene -->
-        <svg id="hollow-scene" viewBox="0 0 800 500" class="w-full h-full select-none" preserveAspectRatio="xMidYMid meet" aria-label="Nut Hollow interactive animated game scene">
+        <svg id="hollow-scene" viewBox="0 0 800 500" class="relative z-[2] w-full h-full select-none" preserveAspectRatio="xMidYMid meet" aria-label="Nut Hollow interactive animated game scene">
             <defs>
                 <!-- Sky gradient -->
                 <linearGradient id="skyGrad" x1="0" y1="0" x2="0" y2="1">
@@ -349,7 +356,7 @@
             </defs>
 
             <!-- Background Sky & Forest -->
-            <rect width="800" height="500" fill="url(#skyGrad)" />
+            <rect id="sky-bg-rect" width="800" height="500" fill="url(#skyGrad)" opacity="0.3" />
 
             <!-- Sunbeams & Ambient Forest Glow -->
             <circle cx="700" cy="70" r="160" fill="#fef3c7" opacity="0.14" />
@@ -531,6 +538,10 @@
 
         <!-- Interactive HUD Controls Bar (Bottom Right) -->
         <div class="game-hud-controls">
+            <!-- Video Toggle -->
+            <button id="toggle-video-btn" type="button" onclick="toggleHollowVideo()" class="hud-btn" aria-label="Toggle Nut Hollow animation video background">
+                <i class="fa-solid fa-film"></i> <span id="video-btn-label" class="hidden sm:inline">Video</span>
+            </button>
             <!-- Audio FX Toggle -->
             <button id="toggle-sound-btn" type="button" class="hud-btn" aria-label="Toggle game audio sound effects">
                 <span id="sound-icon"><i class="fa-solid fa-volume-high"></i></span> <span id="sound-label" class="hidden sm:inline">Sound</span>
@@ -633,6 +644,26 @@
 </script>
 
 <script>
+window.toggleHollowVideo = function () {
+    const vid = document.getElementById("hollow-banner-video");
+    const skyRect = document.getElementById("sky-bg-rect");
+    const label = document.getElementById("video-btn-label");
+    if (!vid) return;
+    if (vid.classList.contains("opacity-0")) {
+        vid.classList.remove("opacity-0");
+        vid.classList.add("opacity-85");
+        if (skyRect) skyRect.setAttribute("opacity", "0.3");
+        if (label) label.textContent = "Video (On)";
+        vid.play().catch(function () {});
+    } else {
+        vid.classList.remove("opacity-85");
+        vid.classList.add("opacity-0");
+        if (skyRect) skyRect.setAttribute("opacity", "1");
+        if (label) label.textContent = "Video (Off)";
+        vid.pause();
+    }
+};
+
 (function () {
     "use strict";
 

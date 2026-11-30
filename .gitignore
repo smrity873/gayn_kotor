@@ -9,3 +9,6 @@ node_modules/
 staticfiles/
 private_media/
 .neon
+
+.vercel
+.env*
