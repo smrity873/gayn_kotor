@@ -35,11 +35,13 @@ from .services import (
     report_outcome,
     request_session,
     set_meeting_link,
+    trigger_swaps_lazy,
 )
 
 
 def swap_list(request):
     """Browse offers and requests, view matches, and list my sessions."""
+    trigger_swaps_lazy()
     tab = request.GET.get("tab", "offers")
     query = request.GET.get("q", "").strip()
 

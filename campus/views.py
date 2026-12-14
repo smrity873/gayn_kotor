@@ -1,32 +1,148 @@
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
 from notifications.services import notify
 
-from .models import Batch, BatchMembership
+from .models import Batch, BatchMembership, ClassTeacherRequest, CRRequest
+from .services import (
+    approve_class_teacher_request,
+    approve_cr_request,
+    reject_class_teacher_request,
+    reject_cr_request,
+    submit_class_teacher_request,
+    submit_cr_request,
+)
 
 User = get_user_model()
+
+
+def role_requests(request):
+    """Unified portal for lecturers to request Class Teacher role and students to request CR role.
+    Unauthenticated visitors are prompted to log in first before submitting a request.
+    """
+    if not request.user.is_authenticated:
+        if request.method == "POST":
+            messages.warning(request, _("Please log in first to submit a Class Teacher or CR request."))
+            return redirect(f"{reverse('accounts:login')}?next={reverse('campus:role_requests')}")
+        return render(
+            request,
+            "campus/role_requests.html",
+            {
+                "login_required_prompt": True,
+                "login_next_url": f"{reverse('accounts:login')}?next={reverse('campus:role_requests')}",
+            },
+        )
+
+    user = request.user
+
+    if request.method == "POST":
+        request_type = request.POST.get("request_type", "").strip()
+        batch_id = request.POST.get("batch_id", "").strip()
+        msg_text = request.POST.get("message", "").strip()
+
+        try:
+            if request_type == "class_teacher" or (not request_type and user.role == User.Role.LECTURER):
+                if not batch_id.isdigit():
+                    raise ValidationError(_("Please select a valid batch."))
+                batch = get_object_or_404(Batch.objects.select_related("department"), pk=int(batch_id))
+                submit_class_teacher_request(user, batch, message=msg_text)
+                messages.success(
+                    request,
+                    _("Your Class Teacher request for %(batch)s has been sent to the administrator.")
+                    % {"batch": batch},
+                )
+            elif request_type == "cr" or (not request_type and user.role == User.Role.STUDENT):
+                membership = getattr(user, "membership", None)
+                if batch_id.isdigit():
+                    batch = get_object_or_404(Batch.objects.select_related("department"), pk=int(batch_id))
+                elif membership:
+                    batch = membership.batch
+                else:
+                    raise ValidationError(_("Please select a batch for your CR request."))
+                submit_cr_request(user, batch, message=msg_text)
+                messages.success(
+                    request,
+                    _("Your CR request for %(batch)s has been sent to your class teacher.")
+                    % {"batch": batch},
+                )
+            else:
+                messages.error(request, _("Invalid role request type."))
+        except (ValidationError, PermissionDenied) as exc:
+            err_msg = exc.message if hasattr(exc, "message") else str(exc)
+            messages.error(request, err_msg)
+
+        next_url = request.POST.get("next")
+        if next_url and next_url.startswith("/"):
+            return redirect(next_url)
+        return redirect("campus:role_requests")
+
+    context = {
+        "login_required_prompt": False,
+        "is_lecturer": user.role == User.Role.LECTURER,
+        "is_student": user.role == User.Role.STUDENT,
+        "is_admin": user.is_superuser or user.is_staff,
+    }
+
+    if user.role == User.Role.LECTURER:
+        assigned_batches = list(user.class_teacher_of.select_related("department").all())
+        my_ct_requests = list(
+            ClassTeacherRequest.objects.filter(lecturer=user)
+            .select_related("batch", "batch__department", "reviewed_by")
+        )
+        pending_batch_ids = {
+            r.batch_id for r in my_ct_requests if r.status == ClassTeacherRequest.Status.PENDING
+        }
+        available_batches = list(
+            Batch.objects.select_related("department", "class_teacher")
+            .exclude(class_teacher=user)
+        )
+        context.update({
+            "assigned_batches": assigned_batches,
+            "available_batches": available_batches,
+            "my_ct_requests": my_ct_requests,
+            "pending_batch_ids": pending_batch_ids,
+        })
+    elif user.role == User.Role.STUDENT:
+        membership = BatchMembership.objects.filter(user=user).select_related(
+            "batch", "batch__department", "batch__class_teacher"
+        ).first()
+        my_cr_requests = list(
+            CRRequest.objects.filter(student=user)
+            .select_related("batch", "batch__department", "reviewed_by")
+        )
+        has_pending_cr = any(r.status == CRRequest.Status.PENDING for r in my_cr_requests)
+        all_batches = list(Batch.objects.select_related("department", "class_teacher"))
+        context.update({
+            "membership": membership,
+            "all_batches": all_batches,
+            "my_cr_requests": my_cr_requests,
+            "has_pending_cr": has_pending_cr,
+        })
+
+    return render(request, "campus/role_requests.html", context)
 
 
 @login_required
 def manage(request):
     user = request.user
-    if user.is_superuser:
-        batches = Batch.objects.all().select_related("department")
+    is_admin = bool(user.is_superuser or user.is_staff)
+    if is_admin:
+        batches = Batch.objects.all().select_related("department", "class_teacher")
     elif user.class_teacher_of.exists():
-        batches = user.class_teacher_of.select_related("department")
+        batches = user.class_teacher_of.select_related("department", "class_teacher")
     elif (
         hasattr(user, "membership")
         and user.membership.is_cr
         and user.membership.status == BatchMembership.Status.APPROVED
     ):
-        batches = Batch.objects.filter(pk=user.membership.batch_id).select_related("department")
+        batches = Batch.objects.filter(pk=user.membership.batch_id).select_related("department", "class_teacher")
     else:
         raise PermissionDenied
 
@@ -40,10 +156,18 @@ def manage(request):
             if m.user.role == User.Role.STUDENT and m.user_id != batch.class_teacher_id
         ]
         current_cr = next((m for m in student_members if m.is_cr), None)
+        is_teacher = is_admin or batch.class_teacher_id == user.pk
+        pending_cr_requests = []
+        if is_teacher:
+            pending_cr_requests = list(
+                CRRequest.objects.filter(batch=batch, status=CRRequest.Status.PENDING)
+                .select_related("student")
+                .order_by("created_at")
+            )
         items.append({
             "batch": batch,
             "class_teacher": batch.class_teacher,
-            "is_teacher": (user.is_superuser or batch.class_teacher_id == user.pk),
+            "is_teacher": is_teacher,
             "is_cr": (
                 hasattr(user, "membership")
                 and user.membership.batch_id == batch.pk
@@ -51,9 +175,136 @@ def manage(request):
             ),
             "current_cr": current_cr,
             "pending": memberships.filter(status=BatchMembership.Status.PENDING).exclude(user_id=batch.class_teacher_id),
+            "pending_cr_requests": pending_cr_requests,
             "members": student_members,
         })
-    return render(request, "campus/manage.html", {"items": items})
+
+    pending_ct_requests = []
+    pending_lecturers = []
+    if is_admin:
+        pending_ct_requests = list(
+            ClassTeacherRequest.objects.filter(status=ClassTeacherRequest.Status.PENDING)
+            .select_related("lecturer", "batch", "batch__department", "batch__class_teacher")
+            .order_by("created_at")
+        )
+        pending_lecturers = list(
+            User.objects.filter(
+                role=User.Role.LECTURER,
+                is_active=False,
+                suspended_at__isnull=True,
+            ).order_by("date_joined")
+        )
+
+    return render(
+        request,
+        "campus/manage.html",
+        {
+            "items": items,
+            "is_admin": is_admin,
+            "pending_ct_requests": pending_ct_requests,
+            "pending_lecturers": pending_lecturers,
+        },
+    )
+
+
+@require_POST
+def cr_request_action(request, pk):
+    if not request.user.is_authenticated:
+        messages.warning(request, _("Please log in first to manage or submit a CR request."))
+        return redirect(f"{reverse('accounts:login')}?next={reverse('campus:role_requests')}")
+
+    req = get_object_or_404(CRRequest.objects.select_related("student", "batch"), pk=pk)
+    action = request.POST.get("action")
+    note = request.POST.get("review_note", "").strip()
+
+    try:
+        if action == "approve":
+            approve_cr_request(req, request.user, note=note)
+            messages.success(
+                request,
+                _("%(name)s has been approved as CR of %(batch)s.")
+                % {"name": req.student.get_full_name() or req.student.username, "batch": req.batch},
+            )
+        elif action == "reject":
+            reject_cr_request(req, request.user, note=note)
+            messages.info(
+                request,
+                _("CR request from %(name)s was declined.")
+                % {"name": req.student.get_full_name() or req.student.username},
+            )
+        else:
+            messages.error(request, _("Invalid action."))
+    except ValidationError as exc:
+        messages.error(request, exc.message if hasattr(exc, "message") else str(exc))
+
+    next_url = request.POST.get("next")
+    if next_url and next_url.startswith("/"):
+        return redirect(next_url)
+    return redirect("campus:manage")
+
+
+@require_POST
+def class_teacher_request_action(request, pk):
+    if not request.user.is_authenticated:
+        messages.warning(request, _("Please log in first to manage Class Teacher requests."))
+        return redirect(f"{reverse('accounts:login')}?next={reverse('campus:role_requests')}")
+
+    req = get_object_or_404(ClassTeacherRequest.objects.select_related("lecturer", "batch"), pk=pk)
+    action = request.POST.get("action")
+    note = request.POST.get("review_note", "").strip()
+
+    try:
+        if action == "approve":
+            approve_class_teacher_request(req, request.user, note=note)
+            messages.success(
+                request,
+                _("%(name)s is now the Class Teacher of %(batch)s.")
+                % {"name": req.lecturer.get_full_name() or req.lecturer.username, "batch": req.batch},
+            )
+        elif action == "reject":
+            reject_class_teacher_request(req, request.user, note=note)
+            messages.info(
+                request,
+                _("Class Teacher request from %(name)s was declined.")
+                % {"name": req.lecturer.get_full_name() or req.lecturer.username},
+            )
+        else:
+            messages.error(request, _("Invalid action."))
+    except ValidationError as exc:
+        messages.error(request, exc.message if hasattr(exc, "message") else str(exc))
+
+    next_url = request.POST.get("next")
+    if next_url and next_url.startswith("/"):
+        return redirect(next_url)
+    return redirect("campus:manage")
+
+
+@login_required
+@require_POST
+def lecturer_approval_action(request, pk):
+    if not (request.user.is_superuser or request.user.is_staff):
+        raise PermissionDenied(_("Only administrators can approve lecturer accounts."))
+
+    target = get_object_or_404(User, pk=pk, role=User.Role.LECTURER)
+    action = request.POST.get("action")
+    name = target.get_full_name() or target.username
+
+    if action == "approve":
+        target.is_active = True
+        target.save(update_fields=["is_active"])
+        notify(
+            target,
+            "Your lecturer account has been approved! Welcome to Gayn Kotor.",
+            reverse("core:dashboard"),
+        )
+        messages.success(request, _("Lecturer account for %(name)s approved.") % {"name": name})
+    else:
+        messages.error(request, _("Invalid action."))
+
+    next_url = request.POST.get("next")
+    if next_url and next_url.startswith("/"):
+        return redirect(next_url)
+    return redirect("campus:manage")
 
 
 @login_required

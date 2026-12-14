@@ -117,5 +117,5 @@ def make_note(owner=None, status=Note.Status.PENDING, **kwargs):
     return note
 
 
-def give_credits(user, n, reason=CreditLedger.Reason.ADMIN, description="Test credits"):
-    return add_entry(user, n, reason, description)
+def give_credits(user, n, reason=CreditLedger.Reason.ADMIN, description="Test credits", notify=False):
+    return add_entry(user, n, reason, description, notify=notify)

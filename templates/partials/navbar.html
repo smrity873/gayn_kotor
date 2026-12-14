@@ -28,6 +28,7 @@
       <a href="{% url 'courses:course_list' %}" class="rounded-full px-4 py-2 font-medium text-green-800 transition hover:bg-green-50 hover:text-green-600 dark:text-green-100 dark:hover:bg-green-900/50 dark:hover:text-green-400">Courses</a>
       {% endif %}
       <a href="{% url 'swaps:list' %}" class="rounded-full px-4 py-2 font-medium text-green-800 transition hover:bg-green-50 hover:text-green-600 dark:text-green-100 dark:hover:bg-green-900/50 dark:hover:text-green-400">Skill Swap</a>
+      <a href="{% url 'campus:role_requests' %}" class="rounded-full px-4 py-2 font-medium text-green-800 transition hover:bg-green-50 hover:text-green-600 dark:text-green-100 dark:hover:bg-green-900/50 dark:hover:text-green-400">Role Requests</a>
     </div>
 
     <!-- Right side -->
@@ -150,6 +151,10 @@
       <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 7h11m0 0-3-3m3 3-3 3M17 17H6m0 0 3 3m-3-3 3-3"/></svg>
       Skill Swap
     </a>
+    <a href="{% url 'campus:role_requests' %}" class="flex items-center gap-3 rounded-xl px-4 py-3 font-medium transition hover:bg-green-50 dark:hover:bg-green-900/50">
+      <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 9h3.75M15 12h3.75M15 15h3.75M4.5 19.5h15a2.25 2.25 0 0 0 2.25-2.25V6.75A2.25 2.25 0 0 0 19.5 4.5h-15a2.25 2.25 0 0 0-2.25 2.25v10.5A2.25 2.25 0 0 0 4.5 19.5Zm6-10.125a1.875 1.875 0 1 1-3.75 0 1.875 1.875 0 0 1 3.75 0Zm1.294 6.336a6.721 6.721 0 0 1-3.17.789 6.721 6.721 0 0 1-3.168-.789 3.376 3.376 0 0 1 6.338 0Z"/></svg>
+      Role Requests
+    </a>
 
     <div class="my-2 border-t border-green-100 dark:border-green-800"></div>
 
@@ -198,9 +203,12 @@
     {% endif %}
     <a href="{% url 'swaps:list' %}?tab=my_sessions" class="mb-2 block rounded-full border border-green-600 py-2.5 text-center font-semibold text-green-700 transition hover:bg-green-50 dark:border-green-400 dark:text-green-300 dark:hover:bg-green-900/50">My Swaps</a>
     <a href="{% url 'notes:upload' %}" class="mb-2 block rounded-full border border-green-600 py-2.5 text-center font-semibold text-green-700 transition hover:bg-green-50 dark:border-green-400 dark:text-green-300 dark:hover:bg-green-900/50">Upload a note</a>
+    <a href="{% url 'campus:role_requests' %}" class="mb-2 block rounded-full border border-blue-600 py-2.5 text-center font-semibold text-blue-700 transition hover:bg-blue-50 dark:border-blue-400 dark:text-blue-300 dark:hover:bg-blue-900/40">Role & CR Requests</a>
 
+    {% if user.is_superuser or user.is_staff or user.class_teacher_of.exists or user.membership.is_cr %}
     {% if user.is_superuser or user.class_teacher_of.exists or user.membership.is_cr %}
     <a href="{% url 'notes:review_list' %}" class="mb-2 block rounded-full border border-green-600 py-2.5 text-center font-semibold text-green-700 transition hover:bg-green-50 dark:border-green-400 dark:text-green-300 dark:hover:bg-green-900/50">Review notes</a>
+    {% endif %}
     <a href="{% url 'campus:manage' %}" class="mb-2 block rounded-full border border-green-600 py-2.5 text-center font-semibold text-green-700 transition hover:bg-green-50 dark:border-green-400 dark:text-green-300 dark:hover:bg-green-900/50">Manage Batch</a>
     {% endif %}
 
@@ -330,7 +338,7 @@
   }
 
   function loadNotifications() {
-    fetch(NOTIF_URL, { credentials: "same-origin" })
+    fetch(NOTIF_URL, { credentials: "same-origin", cache: "no-store" })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (d) { if (d) renderNotifications(d); })
       .catch(function () {});
@@ -340,13 +348,20 @@
     fetch(READ_ALL_URL, {
       method: "POST",
       credentials: "same-origin",
-      headers: { "X-CSRFToken": CSRF },
+      headers: {
+        "X-CSRFToken": CSRF,
+        "X-Requested-With": "XMLHttpRequest"
+      },
     }).then(loadNotifications);
   }
 
   loadNotifications();
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden) loadNotifications();
+  });
+  window.addEventListener("focus", loadNotifications);
   setInterval(function () {
     if (!document.hidden) loadNotifications();
-  }, 30000);
+  }, 15000);
 </script>
 {% endif %}

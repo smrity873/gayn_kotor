@@ -109,17 +109,28 @@ def resend_verification(request):
 
 @login_required
 def profile(request):
+    from campus.models import ClassTeacherRequest, CRRequest
+
     user = request.user
     context = {
         "profile_user": user,
         "avatar_form": ProfilePictureForm(instance=user),
     }
-    if user.role == User.Role.STUDENT and hasattr(user, "membership"):
-        context["membership"] = user.membership
-        context["batch"] = user.membership.batch
-        context["department"] = user.membership.batch.department
+    if user.role == User.Role.STUDENT:
+        if hasattr(user, "membership"):
+            context["membership"] = user.membership
+            context["batch"] = user.membership.batch
+            context["department"] = user.membership.batch.department
+        context["pending_cr_request"] = CRRequest.objects.filter(
+            student=user, status=CRRequest.Status.PENDING
+        ).first()
     elif user.role == User.Role.LECTURER:
         context["batches"] = user.class_teacher_of.select_related("department").all()
+        context["pending_ct_requests"] = list(
+            ClassTeacherRequest.objects.filter(
+                lecturer=user, status=ClassTeacherRequest.Status.PENDING
+            ).select_related("batch", "batch__department")
+        )
 
     return render(request, "accounts/profile.html", context)
 

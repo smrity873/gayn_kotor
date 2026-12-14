@@ -27,6 +27,7 @@ from .services import (
     can_upload,
     can_view_note,
     make_preview,
+    notify_reviewers,
     reject_note,
     reviewable_notes,
     reviewer_batch_ids,
@@ -156,6 +157,7 @@ def upload(request):
                 approve_note(note)
                 messages.success(request, "Note published! You earned 10 nuts.")
             else:
+                notify_reviewers(note)
                 messages.success(request, "Note submitted. Your CR will review it soon.")
             return redirect("notes:list")
     else:
@@ -601,6 +603,11 @@ def flagged_action(request, pk):
         NoteReport.objects.filter(note=note, resolved_at__isnull=True).update(
             resolved_at=timezone.now(), resolved_by=request.user
         )
+        notify(
+            note.owner,
+            f'Flags on your note "{note.title}" were reviewed and dismissed. Your note is visible again.',
+            reverse("notes:detail", args=[note.pk]),
+        )
         messages.success(request, f'Flags on "{note.title}" dismissed and note restored.')
     elif action == "remove":
         reason = request.POST.get("reason", "").strip() or "Violates community guidelines"
@@ -674,6 +681,12 @@ def note_delete(request, pk):
     deducted_nuts = deduct_note_credits_on_delete(note)
     note.status = Note.Status.REMOVED
     note.save(update_fields=["status", "reward_paid"])
+
+    if note.owner_id != request.user.id:
+        msg = f'Your note "{title}" was deleted by a reviewer or administrator.'
+        if deducted_nuts > 0:
+            msg += f" {deducted_nuts} nuts were deducted."
+        notify(note.owner, msg, reverse("notes:list") + "?tab=mine")
 
     if deducted_nuts > 0:
         messages.success(request, f'Note "{title}" has been deleted. {deducted_nuts} nuts have been deducted from your account.')

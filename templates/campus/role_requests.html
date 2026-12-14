@@ -1,0 +1,296 @@
+{% extends "base.html" %}
+
+{% block title %}Role & CR Requests - {{ SITE_NAME }}{% endblock %}
+
+{% block content %}
+<section class="mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-12">
+    <div class="mb-8">
+        <div class="flex flex-wrap items-center justify-between gap-4">
+            <div>
+                <h1 class="text-2xl font-bold text-green-950 dark:text-green-50 sm:text-3xl">
+                    Campus Role & CR Requests
+                </h1>
+                <p class="mt-1 text-sm text-green-900/70 dark:text-green-100/70">
+                    Request to become a Class Representative (CR) or a Batch Class Teacher.
+                </p>
+            </div>
+            {% if user.is_authenticated %}
+            <a href="{% url 'core:dashboard' %}" class="rounded-full border border-green-200 bg-white px-4 py-2 text-xs font-semibold text-green-800 transition hover:bg-green-50 dark:border-green-800 dark:bg-card-dark dark:text-green-200 dark:hover:bg-green-900/40">
+                &larr; Back to Dashboard
+            </a>
+            {% endif %}
+        </div>
+    </div>
+
+    {% if login_required_prompt %}
+    <!-- Unauthenticated Login Prompt -->
+    <div class="rounded-3xl border border-amber-200 bg-white p-6 shadow-xl dark:border-amber-800/60 dark:bg-card-dark sm:p-10">
+        <div class="mx-auto max-w-lg text-center">
+            <div class="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-amber-100 text-2xl text-amber-700 shadow-sm dark:bg-amber-900/40 dark:text-amber-300">
+                <i class="fa-solid fa-lock"></i>
+            </div>
+            <h2 class="mt-4 text-xl font-bold text-green-950 dark:text-green-50 sm:text-2xl">
+                Please log in first to submit a role or CR request
+            </h2>
+            <p class="mt-2 text-sm text-green-900/70 dark:text-green-100/70">
+                You must be signed in to your student or lecturer account so your request can be routed to your Class Teacher or Platform Administrator.
+            </p>
+
+            <div class="mt-6 grid gap-3 text-left sm:grid-cols-2">
+                <div class="rounded-xl border border-green-100 bg-green-50/60 p-4 dark:border-green-900/50 dark:bg-green-950/30">
+                    <p class="text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">For Students</p>
+                    <p class="mt-1 text-xs text-green-900/80 dark:text-green-100/80">Submit a <strong>CR (Class Representative)</strong> request directly to your batch Class Teacher.</p>
+                </div>
+                <div class="rounded-xl border border-blue-100 bg-blue-50/60 p-4 dark:border-blue-900/50 dark:bg-blue-950/30">
+                    <p class="text-xs font-bold uppercase tracking-wider text-blue-700 dark:text-blue-300">For Lecturers</p>
+                    <p class="mt-1 text-xs text-green-900/80 dark:text-green-100/80">Submit a <strong>Class Teacher</strong> assignment request for a batch to the Administrator.</p>
+                </div>
+            </div>
+
+            <div class="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
+                <a href="{{ login_next_url }}"
+                   class="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-full bg-green-600 px-7 py-3 text-sm font-bold text-white shadow-lg shadow-green-600/30 transition hover:bg-green-700">
+                    <i class="fa-solid fa-right-to-bracket"></i>
+                    Log in to continue
+                </a>
+                <a href="{% url 'accounts:signup' %}"
+                   class="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-full border border-green-600 px-7 py-3 text-sm font-semibold text-green-700 transition hover:bg-green-50 dark:border-green-400 dark:text-green-300 dark:hover:bg-green-900/40">
+                    <i class="fa-solid fa-user-plus"></i>
+                    Sign up
+                </a>
+            </div>
+        </div>
+    </div>
+
+    {% elif is_lecturer %}
+    <!-- Lecturer -> Class Teacher Request Workflow -->
+    <div class="space-y-6">
+        {% if assigned_batches %}
+        <div class="rounded-2xl border border-blue-200 bg-blue-50/60 p-5 dark:border-blue-900/50 dark:bg-blue-950/20">
+            <h2 class="text-sm font-bold uppercase tracking-wider text-blue-800 dark:text-blue-300">
+                <i class="fa-solid fa-chalkboard-user mr-1.5"></i> Batches You Currently Lead
+            </h2>
+            <div class="mt-3 flex flex-wrap gap-2">
+                {% for b in assigned_batches %}
+                <span class="rounded-full bg-blue-600 px-3.5 py-1 text-xs font-bold text-white shadow-sm">
+                    {{ b }}
+                </span>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Request Form -->
+        <div class="rounded-2xl border border-green-100 bg-card p-6 shadow-sm dark:border-green-900/60 dark:bg-card-dark">
+            <h2 class="text-lg font-bold text-green-950 dark:text-green-50">
+                Request Class Teacher Role
+            </h2>
+            <p class="mt-1 text-xs text-green-900/70 dark:text-green-100/70">
+                Select a batch to submit a Class Teacher request to the platform administrator.
+            </p>
+
+            {% if available_batches %}
+            <form method="post" action="{% url 'campus:role_requests' %}" class="mt-5 space-y-4">
+                {% csrf_token %}
+                <input type="hidden" name="request_type" value="class_teacher">
+
+                <div>
+                    <label for="id_ct_batch" class="mb-1.5 block text-xs font-bold uppercase tracking-wider text-green-900/70 dark:text-green-100/70">
+                        Select Batch
+                    </label>
+                    <select id="id_ct_batch" name="batch_id" required
+                            class="w-full rounded-xl border border-green-200 bg-white px-4 py-2.5 text-sm text-green-950 outline-none focus:border-green-500 focus:ring-2 focus:ring-green-500/30 dark:border-green-800 dark:bg-canvas-dark dark:text-green-50">
+                        <option value="">-- Choose a batch --</option>
+                        {% for b in available_batches %}
+                        <option value="{{ b.pk }}" {% if b.pk in pending_batch_ids %}disabled{% endif %}>
+                            {{ b }}
+                            {% if b.class_teacher %} (Current: {{ b.class_teacher.get_full_name|default:b.class_teacher.username }}){% else %} (Unassigned){% endif %}
+                            {% if b.pk in pending_batch_ids %} [Request Pending]{% endif %}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div>
+                    <label for="id_ct_message" class="mb-1.5 block text-xs font-bold uppercase tracking-wider text-green-900/70 dark:text-green-100/70">
+                        Note to Admin (Optional)
+                    </label>
+                    <textarea id="id_ct_message" name="message" rows="3" maxlength="500"
+                              placeholder="e.g., Assigned faculty advisor for this semester's cohort..."
+                              class="w-full rounded-xl border border-green-200 bg-white px-4 py-2.5 text-sm text-green-950 outline-none focus:border-green-500 focus:ring-2 focus:ring-green-500/30 dark:border-green-800 dark:bg-canvas-dark dark:text-green-50"></textarea>
+                </div>
+
+                <button type="submit"
+                        class="inline-flex items-center gap-2 rounded-full bg-green-600 px-6 py-2.5 text-sm font-bold text-white shadow-md shadow-green-600/25 transition hover:bg-green-700">
+                    <i class="fa-solid fa-paper-plane"></i>
+                    Submit Class Teacher Request
+                </button>
+            </form>
+            {% else %}
+            <p class="mt-4 rounded-xl bg-green-50/70 p-4 text-sm text-green-900/70 dark:bg-green-950/30 dark:text-green-100/70">
+                You are already assigned as Class Teacher for all available batches, or no batches have been created yet.
+            </p>
+            {% endif %}
+        </div>
+
+        <!-- Request History -->
+        <div class="rounded-2xl border border-green-100 bg-card p-6 shadow-sm dark:border-green-900/60 dark:bg-card-dark">
+            <h3 class="text-base font-bold text-green-950 dark:text-green-50">Your Class Teacher Requests</h3>
+            <div class="mt-4 divide-y divide-green-100 dark:divide-green-900/50">
+                {% for req in my_ct_requests %}
+                <div class="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                        <p class="text-sm font-bold text-green-950 dark:text-green-50">{{ req.batch }}</p>
+                        {% if req.message %}
+                        <p class="mt-0.5 text-xs text-green-900/70 dark:text-green-100/70">"{{ req.message }}"</p>
+                        {% endif %}
+                        <p class="mt-0.5 text-[11px] text-green-900/50 dark:text-green-100/50">
+                            Submitted {{ req.created_at|date:"d M Y, h:i A" }}
+                            {% if req.review_note %} · Admin note: {{ req.review_note }}{% endif %}
+                        </p>
+                    </div>
+                    <span class="self-start sm:self-auto rounded-full px-3 py-1 text-xs font-bold
+                        {% if req.status == 'approved' %}bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200
+                        {% elif req.status == 'rejected' %}bg-red-100 text-red-700 dark:bg-red-900/50 dark:text-red-300
+                        {% else %}bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300{% endif %}">
+                        {{ req.get_status_display }}
+                    </span>
+                </div>
+                {% empty %}
+                <p class="py-4 text-xs text-green-900/60 dark:text-green-100/60">No Class Teacher requests submitted yet.</p>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    {% elif is_student %}
+    <!-- Student -> CR Request Workflow -->
+    <div class="space-y-6">
+        {% if membership and membership.is_cr and membership.status == 'approved' %}
+        <div class="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-6 dark:border-emerald-900/50 dark:bg-emerald-950/30">
+            <div class="flex items-center gap-3">
+                <div class="flex h-11 w-11 items-center justify-center rounded-full bg-emerald-600 text-white shadow">
+                    <i class="fa-solid fa-award text-lg"></i>
+                </div>
+                <div>
+                    <h2 class="text-base font-bold text-emerald-950 dark:text-emerald-50">
+                        You are the active Class Representative (CR) of {{ membership.batch }}!
+                    </h2>
+                    <p class="text-xs text-emerald-900/70 dark:text-emerald-200/70">
+                        You can review pending notes and assist your batch members from the Manage Batch portal.
+                    </p>
+                </div>
+            </div>
+        </div>
+        {% else %}
+        <!-- CR Request Form -->
+        <div class="rounded-2xl border border-green-100 bg-card p-6 shadow-sm dark:border-green-900/60 dark:bg-card-dark">
+            <h2 class="text-lg font-bold text-green-950 dark:text-green-50">
+                Request Class Representative (CR) Role
+            </h2>
+            <p class="mt-1 text-xs text-green-900/70 dark:text-green-100/70">
+                Submit a request to your batch's Class Teacher to become a Class Representative (CR).
+            </p>
+
+            {% if has_pending_cr %}
+            <div class="mt-4 rounded-xl border border-amber-200 bg-amber-50/70 p-4 text-sm text-amber-900 dark:border-amber-800/50 dark:bg-amber-950/30 dark:text-amber-200">
+                <i class="fa-solid fa-clock mr-1.5"></i>
+                You already have a pending CR request under review by your Class Teacher.
+            </div>
+            {% else %}
+            <form method="post" action="{% url 'campus:role_requests' %}" class="mt-5 space-y-4">
+                {% csrf_token %}
+                <input type="hidden" name="request_type" value="cr">
+
+                {% if membership %}
+                <input type="hidden" name="batch_id" value="{{ membership.batch_id }}">
+                <div class="rounded-xl border border-green-100 bg-green-50/60 p-4 dark:border-green-900/50 dark:bg-green-950/20">
+                    <p class="text-xs font-bold uppercase tracking-wider text-green-900/60 dark:text-green-100/60">Your Batch</p>
+                    <p class="mt-1 text-sm font-bold text-green-950 dark:text-green-50">{{ membership.batch }}</p>
+                    <p class="mt-0.5 text-xs text-green-900/60 dark:text-green-100/60">
+                        Class Teacher:
+                        {% if membership.batch.class_teacher %}
+                            <strong>{{ membership.batch.class_teacher.get_full_name|default:membership.batch.class_teacher.username }}</strong>
+                        {% else %}
+                            <span>Pending admin assignment</span>
+                        {% endif %}
+                    </p>
+                </div>
+                {% else %}
+                <div>
+                    <label for="id_cr_batch" class="mb-1.5 block text-xs font-bold uppercase tracking-wider text-green-900/70 dark:text-green-100/70">
+                        Select Batch
+                    </label>
+                    <select id="id_cr_batch" name="batch_id" required
+                            class="w-full rounded-xl border border-green-200 bg-white px-4 py-2.5 text-sm text-green-950 outline-none focus:border-green-500 focus:ring-2 focus:ring-green-500/30 dark:border-green-800 dark:bg-canvas-dark dark:text-green-50">
+                        <option value="">-- Choose your batch --</option>
+                        {% for b in all_batches %}
+                        <option value="{{ b.pk }}">{{ b }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                {% endif %}
+
+                <div>
+                    <label for="id_cr_message" class="mb-1.5 block text-xs font-bold uppercase tracking-wider text-green-900/70 dark:text-green-100/70">
+                        Why would you like to be CR? (Optional)
+                    </label>
+                    <textarea id="id_cr_message" name="message" rows="3" maxlength="500"
+                              placeholder="e.g., I'd like to help review uploaded batch notes promptly..."
+                              class="w-full rounded-xl border border-green-200 bg-white px-4 py-2.5 text-sm text-green-950 outline-none focus:border-green-500 focus:ring-2 focus:ring-green-500/30 dark:border-green-800 dark:bg-canvas-dark dark:text-green-50"></textarea>
+                </div>
+
+                <button type="submit"
+                        class="inline-flex items-center gap-2 rounded-full bg-green-600 px-6 py-2.5 text-sm font-bold text-white shadow-md shadow-green-600/25 transition hover:bg-green-700">
+                    <i class="fa-solid fa-paper-plane"></i>
+                    Submit CR Request
+                </button>
+            </form>
+            {% endif %}
+        </div>
+        {% endif %}
+
+        <!-- CR Request History -->
+        <div class="rounded-2xl border border-green-100 bg-card p-6 shadow-sm dark:border-green-900/60 dark:bg-card-dark">
+            <h3 class="text-base font-bold text-green-950 dark:text-green-50">Your CR Requests</h3>
+            <div class="mt-4 divide-y divide-green-100 dark:divide-green-900/50">
+                {% for req in my_cr_requests %}
+                <div class="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                        <p class="text-sm font-bold text-green-950 dark:text-green-50">{{ req.batch }}</p>
+                        {% if req.message %}
+                        <p class="mt-0.5 text-xs text-green-900/70 dark:text-green-100/70">"{{ req.message }}"</p>
+                        {% endif %}
+                        <p class="mt-0.5 text-[11px] text-green-900/50 dark:text-green-100/50">
+                            Submitted {{ req.created_at|date:"d M Y, h:i A" }}
+                            {% if req.review_note %} · Review note: {{ req.review_note }}{% endif %}
+                        </p>
+                    </div>
+                    <span class="self-start sm:self-auto rounded-full px-3 py-1 text-xs font-bold
+                        {% if req.status == 'approved' %}bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200
+                        {% elif req.status == 'rejected' %}bg-red-100 text-red-700 dark:bg-red-900/50 dark:text-red-300
+                        {% else %}bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300{% endif %}">
+                        {{ req.get_status_display }}
+                    </span>
+                </div>
+                {% empty %}
+                <p class="py-4 text-xs text-green-900/60 dark:text-green-100/60">No CR requests submitted yet.</p>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    {% else %}
+    <!-- Admin / Superuser Info -->
+    <div class="rounded-2xl border border-purple-200 bg-card p-6 shadow-sm dark:border-purple-900/60 dark:bg-card-dark">
+        <h2 class="text-lg font-bold text-green-950 dark:text-green-50">Administrator View</h2>
+        <p class="mt-1 text-sm text-green-900/70 dark:text-green-100/70">
+            Review and approve Class Teacher requests, Lecturer signups, and batch CR requests in the Manage Portal.
+        </p>
+        <a href="{% url 'campus:manage' %}" class="mt-4 inline-flex items-center gap-2 rounded-full bg-purple-600 px-5 py-2 text-xs font-bold text-white hover:bg-purple-700">
+            Open Manage Portal &rarr;
+        </a>
+    </div>
+    {% endif %}
+</section>
+{% endblock %}

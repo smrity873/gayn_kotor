@@ -98,11 +98,49 @@
         <a href="{% url 'swaps:list' %}" class="inline-flex items-center gap-1.5 rounded-xl border border-green-200 bg-card px-3.5 py-1.5 text-xs font-semibold text-green-900 transition hover:bg-green-50 dark:border-green-800 dark:bg-card-dark dark:text-green-100 dark:hover:bg-green-950/40">
             Browse All Swaps
         </a>
+        <a href="{% url 'campus:role_requests' %}" class="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-card px-3.5 py-1.5 text-xs font-semibold text-blue-800 transition hover:bg-blue-50 dark:border-blue-800 dark:bg-card-dark dark:text-blue-200 dark:hover:bg-blue-950/40">
+            <i class="fa-solid fa-id-badge text-blue-600 dark:text-blue-400"></i>
+            Role & CR Requests
+        </a>
     </div>
 
     <!-- 1. STUDENT WIDGETS -->
     {% if student %}
     <div class="mb-12 space-y-8">
+        {% if student.unread_count %}
+        <div class="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 dark:border-emerald-800/70 dark:bg-emerald-950/30">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                    <span class="flex h-6 w-6 items-center justify-center rounded-full bg-red-500 text-xs font-bold text-white">{{ student.unread_count }}</span>
+                    <span class="text-sm font-bold text-green-950 dark:text-green-50">Unread Notifications</span>
+                </div>
+                <a href="{% url 'notifications:list' %}" class="text-xs font-semibold text-green-700 hover:underline dark:text-green-300">View all &rarr;</a>
+            </div>
+            <div class="mt-2 space-y-1">
+                {% for n in student.unread_notifications|slice:":3" %}
+                <a href="{% url 'notifications:open' n.pk %}" class="block rounded-lg px-2.5 py-1.5 text-xs text-green-900 hover:bg-white/80 dark:text-green-100 dark:hover:bg-green-900/40">
+                    &bull; {{ n.message }}
+                </a>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+
+        {% if not student.is_cr %}
+        <div class="flex flex-col gap-3 rounded-2xl border border-blue-100 bg-blue-50/50 p-4 dark:border-blue-900/50 dark:bg-blue-950/20 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+                <h2 class="text-sm font-bold text-green-950 dark:text-green-50">Class Representative (CR) Application</h2>
+                {% if student.pending_cr_request %}
+                <p class="mt-0.5 text-xs text-amber-700 dark:text-amber-300">Your CR request for <strong>{{ student.pending_cr_request.batch }}</strong> is pending review by your Class Teacher.</p>
+                {% else %}
+                <p class="mt-0.5 text-xs text-green-900/70 dark:text-green-100/70">Want to help review notes and lead your batch? Submit a CR request to your Class Teacher.</p>
+                {% endif %}
+            </div>
+            <a href="{% url 'campus:role_requests' %}" class="shrink-0 rounded-full bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-blue-700">
+                {% if student.pending_cr_request %}View CR Request{% else %}Request CR Role{% endif %}
+            </a>
+        </div>
+        {% endif %}
         <!-- CR Review Queue Notice if applicable -->
         {% if student.is_cr %}
         <div class="rounded-2xl border border-amber-300/80 bg-amber-50/70 p-5 dark:border-amber-800/80 dark:bg-amber-950/30">
@@ -449,6 +487,43 @@
             </div>
         </div>
 
+        {% if class_teacher.pending_cr_requests %}
+        <!-- Pending CR Requests -->
+        <div class="rounded-2xl border border-amber-200 bg-card p-5 shadow-sm dark:border-amber-900/60 dark:bg-card-dark">
+            <div class="flex items-center justify-between border-b border-amber-100 pb-3 dark:border-amber-900/40">
+                <div>
+                    <h3 class="text-sm font-bold text-green-950 dark:text-green-50">Pending CR Requests ({{ class_teacher.pending_cr_requests_count }})</h3>
+                    <p class="text-xs text-green-900/60 dark:text-green-100/60">Students requesting appointment as Class Representative</p>
+                </div>
+                <a href="{{ class_teacher.manage_batch_url }}" class="text-xs font-semibold text-green-700 hover:underline dark:text-green-300">Manage Batch &rarr;</a>
+            </div>
+            <div class="mt-3 divide-y divide-green-50 dark:divide-green-900/30">
+                {% for cr_req in class_teacher.pending_cr_requests %}
+                <div class="flex flex-col gap-2 py-2.5 sm:flex-row sm:items-center sm:justify-between text-xs">
+                    <div>
+                        <p class="font-bold text-green-950 dark:text-green-50">{{ cr_req.student.get_full_name|default:cr_req.student.username }} <span class="font-normal text-amber-700 dark:text-amber-300">({{ cr_req.batch }})</span></p>
+                        {% if cr_req.message %}<p class="text-[11px] italic text-green-900/70 dark:text-green-100/70">"{{ cr_req.message }}"</p>{% endif %}
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <form method="post" action="{% url 'campus:cr_request_action' cr_req.pk %}">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="approve">
+                            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                            <button type="submit" class="rounded-full bg-forest px-3 py-1 font-bold text-white hover:bg-forest-deep">Approve</button>
+                        </form>
+                        <form method="post" action="{% url 'campus:cr_request_action' cr_req.pk %}">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="reject">
+                            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                            <button type="submit" class="rounded-full border border-red-300 px-3 py-1 font-semibold text-red-600 hover:bg-red-50">Reject</button>
+                        </form>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+
         <!-- Moderation lists for teacher -->
         <div class="grid gap-6 md:grid-cols-2">
             <!-- Escalated Notes -->
@@ -499,9 +574,18 @@
     <!-- 3. LECTURER WIDGETS -->
     {% if lecturer %}
     <div class="mb-12 space-y-6">
-        <h2 class="text-xl font-bold text-green-950 dark:text-green-50 border-b border-green-100 pb-3 dark:border-green-900/60">
-            Lecturer Overview
-        </h2>
+        <div class="flex flex-col gap-3 border-b border-green-100 pb-3 dark:border-green-900/60 sm:flex-row sm:items-center sm:justify-between">
+            <h2 class="text-xl font-bold text-green-950 dark:text-green-50">
+                Lecturer Overview
+            </h2>
+            <a href="{% url 'campus:role_requests' %}" class="inline-flex items-center gap-1.5 rounded-full bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-blue-700">
+                <i class="fa-solid fa-chalkboard-user"></i>
+                Request Class Teacher Role
+                {% if lecturer.pending_ct_requests %}
+                <span class="rounded-full bg-white/25 px-2 py-0.5 text-[10px]">{{ lecturer.pending_ct_requests|length }} pending</span>
+                {% endif %}
+            </a>
+        </div>
 
         <div class="grid gap-6 md:grid-cols-2">
             <!-- Own notes with unlock counts -->
@@ -604,10 +688,51 @@
                     High-level platform metrics and ledger consistency summary. All moderation happens via Django Admin.
                 </p>
             </div>
-            <a href="{{ admin.admin_url }}" target="_blank" rel="noopener noreferrer" class="rounded-full bg-purple-600 px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-white shadow-md shadow-purple-600/30 hover:bg-purple-700">
-                Open Django Admin &rarr;
-            </a>
+            <div class="flex flex-wrap items-center gap-2">
+                <a href="{{ admin.manage_url }}" class="rounded-full border border-purple-600 px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-purple-700 transition hover:bg-purple-50 dark:border-purple-400 dark:text-purple-300 dark:hover:bg-purple-950/30">
+                    Manage Roles & Requests ({% if admin.pending_ct_requests_count or admin.pending_lecturers_count %}{{ admin.pending_ct_requests_count|add:admin.pending_lecturers_count }}{% else %}0{% endif %})
+                </a>
+                <a href="{{ admin.admin_url }}" target="_blank" rel="noopener noreferrer" class="rounded-full bg-purple-600 px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-white shadow-md shadow-purple-600/30 hover:bg-purple-700">
+                    Open Django Admin &rarr;
+                </a>
+            </div>
         </div>
+
+        {% if admin.pending_ct_requests %}
+        <div class="rounded-2xl border border-blue-200 bg-card p-5 shadow-sm dark:border-blue-900/60 dark:bg-card-dark">
+            <div class="flex items-center justify-between border-b border-blue-100 pb-3 dark:border-blue-900/40">
+                <div>
+                    <h3 class="text-sm font-bold text-green-950 dark:text-green-50">Pending Class Teacher Requests ({{ admin.pending_ct_requests_count }})</h3>
+                    <p class="text-xs text-green-900/60 dark:text-green-100/60">Lecturers requesting Class Teacher assignment</p>
+                </div>
+                <a href="{{ admin.manage_url }}" class="text-xs font-semibold text-blue-700 hover:underline dark:text-blue-300">Open Manage Portal &rarr;</a>
+            </div>
+            <div class="mt-3 divide-y divide-green-50 text-xs dark:divide-green-900/30">
+                {% for ct_req in admin.pending_ct_requests %}
+                <div class="flex flex-col gap-2 py-2.5 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                        <p class="font-bold text-green-950 dark:text-green-50">{{ ct_req.lecturer.get_full_name|default:ct_req.lecturer.username }} &rarr; {{ ct_req.batch }}</p>
+                        {% if ct_req.message %}<p class="text-[11px] italic text-green-900/70 dark:text-green-100/70">"{{ ct_req.message }}"</p>{% endif %}
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <form method="post" action="{% url 'campus:class_teacher_request_action' ct_req.pk %}">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="approve">
+                            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                            <button type="submit" class="rounded-full bg-green-600 px-3 py-1 font-bold text-white hover:bg-green-700">Approve</button>
+                        </form>
+                        <form method="post" action="{% url 'campus:class_teacher_request_action' ct_req.pk %}">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="reject">
+                            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                            <button type="submit" class="rounded-full border border-red-300 px-3 py-1 font-semibold text-red-600 hover:bg-red-50">Reject</button>
+                        </form>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
 
         <!-- System Stats Grid -->
         <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

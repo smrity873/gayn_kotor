@@ -660,6 +660,19 @@ def resolve_all_swaps():
     return resolved_count
 
 
+def trigger_swaps_lazy():
+    """Runs swap resolution engine throttled by cache (at most once every 5 minutes)."""
+    from django.core.cache import cache
+
+    key = "swaps_resolution_engine_last_run"
+    if cache.add(key, "1", timeout=300):
+        try:
+            resolve_all_swaps()
+        except Exception:
+            cache.delete(key)
+            raise
+
+
 @transaction.atomic
 def rate_session(session, user, rating, comment=""):
     """Submits a rating (1-5) for a completed session. Ratings give no credits."""

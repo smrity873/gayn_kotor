@@ -5,7 +5,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from accounts.models import User
-from campus.models import BatchMembership
+from campus.models import BatchMembership, ClassTeacherRequest, CRRequest
 from courses.models import Course
 from credits.management.commands.check_ledger import run_ledger_check
 from credits.models import CreditLedger
@@ -57,7 +57,11 @@ def build_student_context(user):
     unread_notifications = list(
         user.notifications.filter(is_read=False).order_by("-created_at")[:5]
     )
-    unread_count = user.notifications.filter(is_read=False).count()
+    unread_count = len(unread_notifications) if len(unread_notifications) < 5 else user.notifications.filter(is_read=False).count()
+
+    pending_cr_request = CRRequest.objects.filter(
+        student=user, status=CRRequest.Status.PENDING
+    ).select_related("batch").first()
 
     context = {
         "nut_balance": nut_balance,
@@ -68,6 +72,7 @@ def build_student_context(user):
         "upcoming_sessions": upcoming_sessions,
         "unread_notifications": unread_notifications,
         "unread_count": unread_count,
+        "pending_cr_request": pending_cr_request,
     }
 
     if getattr(settings, "ENABLE_VIDEO_COURSES", True):
@@ -151,6 +156,15 @@ def build_class_teacher_context(user):
         batch__in=batches, status=BatchMembership.Status.PENDING
     ).count()
 
+    pending_cr_requests = list(
+        CRRequest.objects.filter(batch__in=batches, status=CRRequest.Status.PENDING)
+        .select_related("student", "batch")
+        .order_by("created_at")[:5]
+    )
+    pending_cr_requests_count = CRRequest.objects.filter(
+        batch__in=batches, status=CRRequest.Status.PENDING
+    ).count()
+
     # Member count
     member_count = BatchMembership.objects.filter(
         batch__in=batches, status=BatchMembership.Status.APPROVED
@@ -195,6 +209,8 @@ def build_class_teacher_context(user):
         "open_appeals_count": len(open_appeals),
         "pending_join_requests": pending_join_requests,
         "pending_joins_count": pending_joins_count,
+        "pending_cr_requests": pending_cr_requests,
+        "pending_cr_requests_count": pending_cr_requests_count,
         "member_count": member_count,
         "cr_list": cr_list,
         "manage_batch_url": reverse("campus:manage"),
@@ -222,6 +238,11 @@ def build_lecturer_context(user):
     context = {
         "own_notes": own_notes,
         "own_sessions": own_sessions,
+        "pending_ct_requests": list(
+            ClassTeacherRequest.objects.filter(
+                lecturer=user, status=ClassTeacherRequest.Status.PENDING
+            ).select_related("batch", "batch__department")
+        ),
     }
 
     if enable_courses:
@@ -246,15 +267,32 @@ def build_admin_context(user):
     total_credits = CreditLedger.objects.aggregate(total=Sum("amount"))["total"] or 0
 
     ledger_summary = run_ledger_check()
+    pending_ct_requests = list(
+        ClassTeacherRequest.objects.filter(status=ClassTeacherRequest.Status.PENDING)
+        .select_related("lecturer", "batch", "batch__department")
+        .order_by("created_at")[:5]
+    )
+    pending_ct_requests_count = ClassTeacherRequest.objects.filter(
+        status=ClassTeacherRequest.Status.PENDING
+    ).count()
+    pending_lecturers_count = User.objects.filter(
+        role=User.Role.LECTURER,
+        is_active=False,
+        suspended_at__isnull=True,
+    ).count()
 
     return {
         "admin_url": reverse("admin:index"),
+        "manage_url": reverse("campus:manage"),
         "total_users": total_users,
         "total_notes": total_notes,
         "total_sessions": total_sessions,
         "total_courses": total_courses,
         "total_credits": total_credits,
         "check_ledger_summary": ledger_summary,
+        "pending_ct_requests": pending_ct_requests,
+        "pending_ct_requests_count": pending_ct_requests_count,
+        "pending_lecturers_count": pending_lecturers_count,
     }
 
 
