@@ -12,6 +12,8 @@ def verified_required(view_func):
     def _wrapped_view(request, *args, **kwargs):
         if not request.user.is_authenticated:
             return redirect_to_login(request.get_full_path())
+        if request.user.is_superuser or request.user.is_staff:
+            return view_func(request, *args, **kwargs)
         if getattr(settings, "REQUIRE_EMAIL_VERIFICATION", False) and not getattr(request.user, "is_verified", False):
             messages.warning(
                 request,

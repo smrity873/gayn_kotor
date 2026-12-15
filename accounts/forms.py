@@ -12,8 +12,9 @@ from django.core.cache import cache
 from django.db.models import Q
 from django.urls import reverse
 
-from campus.models import Batch, BatchMembership
-from notifications.services import notify
+from campus.models import Batch, BatchMembership, CRRequest, ClassTeacherRequest
+from campus.services import get_active_admins
+from notifications.services import notify, notify_many
 
 from .models import User
 
@@ -42,10 +43,22 @@ class SignUpForm(UserCreationForm):
         label="Batch",
         help_text="Students only. Your class teacher will approve your request.",
     )
+    request_cr = forms.BooleanField(
+        required=False,
+        label="Request to become Class Representative (CR)",
+        help_text="Optional (Students): Sends a CR request to your batch's class teacher.",
+    )
+    class_teacher_batch = forms.ModelChoiceField(
+        queryset=Batch.objects.select_related("department"),
+        required=False,
+        empty_label="Select a batch (optional)",
+        label="Request Class Teacher Role For",
+        help_text="Optional (Lecturers): Request admin approval to become Class Teacher of a batch.",
+    )
 
     field_order = [
         "first_name", "last_name", "username", "email",
-        "role", "id_number", "batch", "password1", "password2",
+        "role", "id_number", "batch", "request_cr", "class_teacher_batch", "password1", "password2",
     ]
 
     class Meta:
@@ -57,8 +70,13 @@ class SignUpForm(UserCreationForm):
         self.fields["first_name"].required = True
         self.fields["last_name"].required = True
         self.fields["role"].label = "I am a"
-        for field in self.fields.values():
-            field.widget.attrs["class"] = INPUT_CLASSES
+        for name, field in self.fields.items():
+            if name == "request_cr":
+                field.widget.attrs["class"] = (
+                    "h-4 w-4 rounded border-green-300 text-green-600 focus:ring-green-500"
+                )
+            else:
+                field.widget.attrs["class"] = INPUT_CLASSES
 
     def clean_email(self):
         email = self.cleaned_data.get("email", "").strip().lower()
@@ -83,15 +101,66 @@ class SignUpForm(UserCreationForm):
             user.is_active = False
         if commit:
             user.save()
+            display_name = user.get_full_name() or user.username
             batch = self.cleaned_data.get("batch")
             if user.role == User.Role.STUDENT and batch:
                 BatchMembership.objects.create(user=user, batch=batch)
                 if batch.class_teacher_id:
                     notify(
                         batch.class_teacher,
-                        f"New join request: {user.get_full_name() or user.username} wants to join {batch}.",
+                        f"New join request: {display_name} wants to join {batch}.",
                         reverse("campus:manage"),
                     )
+                else:
+                    admins = get_active_admins()
+                    if admins:
+                        notify_many(
+                            admins,
+                            f"New join request (no class teacher): {display_name} wants to join {batch}.",
+                            reverse("campus:manage"),
+                        )
+
+                if self.cleaned_data.get("request_cr"):
+                    CRRequest.objects.create(
+                        student=user,
+                        batch=batch,
+                        message="Requested during account registration.",
+                    )
+                    if batch.class_teacher_id:
+                        notify(
+                            batch.class_teacher,
+                            f"CR request: {display_name} requested to become CR of {batch}.",
+                            reverse("campus:manage"),
+                        )
+                    else:
+                        admins = get_active_admins()
+                        if admins:
+                            notify_many(
+                                admins,
+                                f"CR request (no class teacher): {display_name} requested CR for {batch}.",
+                                reverse("campus:manage"),
+                            )
+            elif user.role == User.Role.LECTURER:
+                admins = get_active_admins()
+                if admins:
+                    notify_many(
+                        admins,
+                        f"New lecturer signup: {display_name} is awaiting account approval.",
+                        reverse("campus:manage"),
+                    )
+                ct_batch = self.cleaned_data.get("class_teacher_batch")
+                if ct_batch:
+                    ClassTeacherRequest.objects.create(
+                        lecturer=user,
+                        batch=ct_batch,
+                        message="Requested during account registration.",
+                    )
+                    if admins:
+                        notify_many(
+                            admins,
+                            f"Class Teacher request: {display_name} requested to lead {ct_batch}.",
+                            reverse("campus:manage"),
+                        )
         return user
 
 

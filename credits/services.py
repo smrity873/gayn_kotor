@@ -1,3 +1,5 @@
+import logging
+
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db import transaction
@@ -7,6 +9,8 @@ from django.urls import reverse
 from notifications.services import notify
 
 from .models import CreditLedger
+
+logger = logging.getLogger(__name__)
 
 
 def get_balance(user, request=None):
@@ -53,14 +57,11 @@ def add_entry(user, amount, reason, description="", allow_negative=False, notify
         else:
             msg += f" ({reason.replace('_', ' ').capitalize()})"
 
-        def send_notif():
-            try:
-                from notifications.services import notify as send_notification
-                send_notification(user, msg, reverse("credits:hollow"))
-            except Exception:
-                pass
-
-        transaction.on_commit(send_notif)
+        try:
+            from notifications.services import notify as send_notification
+            send_notification(user, msg, reverse("credits:hollow"))
+        except Exception:
+            logger.exception("Failed to send credit notification to user %s", user.pk)
 
     return entry
 
@@ -98,13 +99,18 @@ def grant_signup_bonus(user):
     amount = getattr(settings, "SIGNUP_BONUS", 30)
     entry = add_entry(user, amount, CreditLedger.Reason.SIGNUP_BONUS, "Welcome bonus", notify=False)
     try:
+        bonus_msg = (
+            f"You received {amount} nuts welcome bonus for verifying your email!"
+            if getattr(user, "is_verified", False)
+            else f"Welcome to {getattr(settings, 'SITE_NAME', 'Gayn Kotor')}! You received {amount} nuts welcome bonus."
+        )
         notify(
             user,
-            f"You received {amount} nuts welcome bonus for verifying your email!",
+            bonus_msg,
             reverse("credits:hollow"),
         )
     except Exception:
-        pass
+        logger.exception("Failed to send signup bonus notification to user %s", user.pk)
     return entry
 
 

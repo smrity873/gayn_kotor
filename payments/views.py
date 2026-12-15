@@ -78,7 +78,7 @@ def sandbox_view(request, order_id):
         raise PermissionDenied("Payment sandbox is disabled in production.")
 
     order = get_object_or_404(PaymentOrder, id=order_id)
-    if order.user_id != request.user.id and not request.user.is_superuser:
+    if order.user_id != request.user.id and not (request.user.is_superuser or request.user.is_staff):
         raise PermissionDenied("You cannot view or complete another user's order.")
 
     if order.status in (PaymentOrder.Status.PAID, PaymentOrder.Status.FAILED, PaymentOrder.Status.CANCELLED):
@@ -106,7 +106,7 @@ def bkash_checkout_view(request, order_id):
     test wallet credentials, OTP verification, and PIN confirmation.
     """
     order = get_object_or_404(PaymentOrder, id=order_id)
-    if order.user_id != request.user.id and not request.user.is_superuser:
+    if order.user_id != request.user.id and not (request.user.is_superuser or request.user.is_staff):
         raise PermissionDenied("You cannot view or complete another user's order.")
 
     if order.status in (PaymentOrder.Status.PAID, PaymentOrder.Status.FAILED, PaymentOrder.Status.CANCELLED):
@@ -148,7 +148,7 @@ def order_list(request):
 def order_detail(request, order_id):
     """Detail view for a single order."""
     order = get_object_or_404(PaymentOrder, id=order_id)
-    if order.user_id != request.user.id and not request.user.is_superuser:
+    if order.user_id != request.user.id and not (request.user.is_superuser or request.user.is_staff):
         raise PermissionDenied("You cannot view another user's order.")
 
     return render(request, "payments/order_detail.html", {"order": order})

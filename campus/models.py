@@ -66,8 +66,103 @@ class BatchMembership(models.Model):
         default=Status.PENDING,
     )
     created_at = models.DateTimeField(auto_now_add=True)
+    is_cr = models.BooleanField(default=False)
 
     def __str__(self):
         return f"{self.user} in {self.batch} ({self.status})"
-    
-    is_cr = models.BooleanField(default=False)
+
+
+class ClassTeacherRequest(models.Model):
+    class Status(models.TextChoices):
+        PENDING = "pending", _("Pending")
+        APPROVED = "approved", _("Approved")
+        REJECTED = "rejected", _("Rejected")
+
+    lecturer = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="class_teacher_requests",
+        limit_choices_to={"role": "lecturer"},
+    )
+    batch = models.ForeignKey(
+        Batch,
+        on_delete=models.CASCADE,
+        related_name="class_teacher_requests",
+    )
+    message = models.TextField(_("note / reason"), blank=True, max_length=500)
+    status = models.CharField(
+        max_length=10,
+        choices=Status.choices,
+        default=Status.PENDING,
+    )
+    reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="reviewed_class_teacher_requests",
+    )
+    review_note = models.TextField(blank=True, max_length=500)
+    created_at = models.DateTimeField(auto_now_add=True)
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["lecturer", "batch"],
+                condition=models.Q(status="pending"),
+                name="unique_pending_class_teacher_request",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.lecturer} -> Class Teacher of {self.batch} ({self.status})"
+
+
+class CRRequest(models.Model):
+    class Status(models.TextChoices):
+        PENDING = "pending", _("Pending")
+        APPROVED = "approved", _("Approved")
+        REJECTED = "rejected", _("Rejected")
+
+    student = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="cr_requests",
+        limit_choices_to={"role": "student"},
+    )
+    batch = models.ForeignKey(
+        Batch,
+        on_delete=models.CASCADE,
+        related_name="cr_requests",
+    )
+    message = models.TextField(_("note / reason"), blank=True, max_length=500)
+    status = models.CharField(
+        max_length=10,
+        choices=Status.choices,
+        default=Status.PENDING,
+    )
+    reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="reviewed_cr_requests",
+    )
+    review_note = models.TextField(blank=True, max_length=500)
+    created_at = models.DateTimeField(auto_now_add=True)
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["student", "batch"],
+                condition=models.Q(status="pending"),
+                name="unique_pending_cr_request",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.student} -> CR of {self.batch} ({self.status})"

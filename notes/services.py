@@ -243,7 +243,7 @@ def visible_notes(user):
     if not getattr(user, "is_authenticated", False):
         return published.filter(visibility=Note.Visibility.PUBLIC)
 
-    if user.is_superuser or getattr(user, "role", None) == User.Role.LECTURER:
+    if user.is_superuser or user.is_staff or getattr(user, "role", None) == User.Role.LECTURER:
         return published
 
     allowed = Q(visibility=Note.Visibility.PUBLIC) | Q(owner=user)
@@ -270,11 +270,11 @@ def reviewer_batch_ids(user):
 
 def can_view_note(user, note):
     if note.status == Note.Status.REMOVED:
-        if user.is_authenticated and (note.owner_id == user.id or user.is_superuser):
+        if user.is_authenticated and (note.owner_id == user.id or user.is_superuser or user.is_staff):
             return True
         return False
 
-    if user.is_authenticated and (note.owner_id == user.id or user.is_superuser):
+    if user.is_authenticated and (note.owner_id == user.id or user.is_superuser or user.is_staff):
         return True
     if user.is_authenticated and note.batch_id and note.batch_id in reviewer_batch_ids(user):
         return True
@@ -287,7 +287,7 @@ def reviewable_notes(user):
     waiting = Note.objects.filter(
         status__in=[Note.Status.PENDING, Note.Status.UNVERIFIED]
     ).select_related("owner", "department", "batch")
-    if user.is_superuser:
+    if user.is_superuser or user.is_staff:
         return waiting
     return waiting.filter(batch_id__in=reviewer_batch_ids(user)).exclude(owner=user)
 
@@ -298,7 +298,7 @@ def can_review(user, note):
 
 def can_upload(user):
     """Returns (allowed, hint_message)."""
-    if user.is_superuser or user.role == User.Role.LECTURER:
+    if user.is_superuser or user.is_staff or user.role == User.Role.LECTURER:
         return True, ""
     membership = getattr(user, "membership", None)
     if membership is None:
@@ -447,7 +447,7 @@ def can_remove_note(user, note):
     # Published notes cannot be removed or deleted by any role
     if note.status in (Note.Status.APPROVED, Note.Status.UNVERIFIED):
         return False
-    if user.is_superuser:
+    if user.is_superuser or user.is_staff:
         return True
     if note.batch and note.batch.class_teacher_id == user.id:
         return True

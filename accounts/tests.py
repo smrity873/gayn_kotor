@@ -383,3 +383,85 @@ class Phase1AccountsTests(TestCase):
         self.assertEqual(student.profile_picture_url, "")
         self.assertEqual(student.avatar_url, "")
 
+
+class AdminProtectionAndPrivilegesTests(TestCase):
+    def setUp(self):
+        self.dept = make_department(name="Admin Dept", code="ADM")
+        self.teacher = make_lecturer(username="adm_teacher")
+        self.batch = make_batch(department=self.dept, name="Batch ADM", class_teacher=self.teacher)
+        self.student = make_student(batch=self.batch, username="adm_student")
+        self.superuser = User.objects.create_superuser(
+            username="root_admin",
+            email="root@example.com",
+            password="Pass1234!",
+            id_number="SUP-001",
+        )
+        self.staff_admin = User.objects.create_user(
+            username="staff_admin",
+            email="staff@example.com",
+            password="Pass1234!",
+            id_number="STF-001",
+            is_staff=True,
+        )
+
+    def test_admin_users_cannot_be_deleted_via_model_or_queryset(self):
+        from django.core.exceptions import PermissionDenied
+        from django.db import transaction
+
+        with self.assertRaises(PermissionDenied):
+            self.superuser.delete()
+        with self.assertRaises(PermissionDenied):
+            self.staff_admin.delete()
+        with self.assertRaises(PermissionDenied):
+            with transaction.atomic():
+                User.objects.filter(pk__in=[self.superuser.pk, self.staff_admin.pk]).delete()
+
+        self.assertTrue(User.objects.filter(pk=self.superuser.pk).exists())
+        self.assertTrue(User.objects.filter(pk=self.staff_admin.pk).exists())
+
+        # Non-admin users can still be deleted cleanly
+        student_pk = self.student.pk
+        teacher_pk = self.teacher.pk
+        self.student.delete()
+        self.teacher.delete()
+        self.assertFalse(User.objects.filter(pk=student_pk).exists())
+        self.assertFalse(User.objects.filter(pk=teacher_pk).exists())
+
+    def test_django_admin_protects_admins_and_deletes_non_admins(self):
+        from django.contrib.admin.sites import AdminSite
+        from django.contrib.messages.storage.fallback import FallbackStorage
+        from django.core.exceptions import PermissionDenied
+        from django.test import RequestFactory
+        from accounts.admin import CustomUserAdmin
+
+        user_admin = CustomUserAdmin(User, AdminSite())
+        req = RequestFactory().get("/")
+        req.user = self.superuser
+        setattr(req, "session", "session")
+        setattr(req, "_messages", FallbackStorage(req))
+
+        self.assertFalse(user_admin.has_delete_permission(req, self.superuser))
+        self.assertFalse(user_admin.has_delete_permission(req, self.staff_admin))
+        self.assertTrue(user_admin.has_delete_permission(req, self.student))
+        self.assertTrue(user_admin.has_delete_permission(req, self.teacher))
+
+        with self.assertRaises(PermissionDenied):
+            user_admin.delete_model(req, self.superuser)
+
+        # Mixed bulk delete preserves admins and deletes non-admin student
+        qs = User.objects.filter(pk__in=[self.superuser.pk, self.staff_admin.pk, self.student.pk])
+        user_admin.delete_queryset(req, qs)
+        self.assertTrue(User.objects.filter(pk=self.superuser.pk).exists())
+        self.assertTrue(User.objects.filter(pk=self.staff_admin.pk).exists())
+        self.assertFalse(User.objects.filter(pk=self.student.pk).exists())
+
+    @override_settings(REQUIRE_EMAIL_VERIFICATION=True)
+    def test_unverified_admin_bypasses_email_verification_gate(self):
+        self.staff_admin.email_verified_at = None
+        self.staff_admin.is_email_verified = False
+        self.staff_admin.save(update_fields=["email_verified_at", "is_email_verified"])
+
+        self.client.force_login(self.staff_admin)
+        resp = self.client.get(reverse("notes:upload"))
+        self.assertEqual(resp.status_code, 200)
+

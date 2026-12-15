@@ -27,6 +27,7 @@ from .services import (
     can_upload,
     can_view_note,
     make_preview,
+    notify_reviewers,
     reject_note,
     reviewable_notes,
     reviewer_batch_ids,
@@ -141,7 +142,9 @@ def upload(request):
 
     batch = None
     if user.role == User.Role.STUDENT:
-        batch = user.membership.batch
+        membership = getattr(user, "membership", None)
+        if membership is not None:
+            batch = membership.batch
 
     if request.method == "POST":
         form = NoteForm(request.POST, request.FILES, user=user)
@@ -152,11 +155,18 @@ def upload(request):
             note.save()
             make_preview(note)
 
-            if user.role == User.Role.LECTURER:
+            if user.is_admin or user.role == User.Role.LECTURER:
                 approve_note(note)
                 messages.success(request, "Note published! You earned 10 nuts.")
             else:
-                messages.success(request, "Note submitted. Your CR will review it soon.")
+                notify_reviewers(note)
+                if user.is_cr:
+                    messages.success(
+                        request,
+                        "Note submitted. Waiting for your class teacher to review it.",
+                    )
+                else:
+                    messages.success(request, "Note submitted. Your CR will review it soon.")
             return redirect("notes:list")
     else:
         form = NoteForm(user=user)
@@ -166,7 +176,7 @@ def upload(request):
 
 @login_required
 def review_list(request):
-    if not (request.user.is_superuser or reviewer_batch_ids(request.user)):
+    if not (request.user.is_superuser or request.user.is_staff or reviewer_batch_ids(request.user)):
         raise PermissionDenied
     trigger_deadlines_lazy()
     notes = reviewable_notes(request.user).order_by(F("escalated_at").desc(nulls_last=True), "created_at")
@@ -184,7 +194,7 @@ def review_detail(request, pk):
 @require_POST
 def review_action(request, pk):
     note = get_object_or_404(Note, pk=pk)
-    is_reviewer = request.user.is_superuser or (
+    is_reviewer = request.user.is_superuser or request.user.is_staff or (
         note.batch_id and note.batch_id in reviewer_batch_ids(request.user) and note.owner_id != request.user.id
     )
     if not is_reviewer:
@@ -221,7 +231,7 @@ def review_action(request, pk):
 def note_file(request, pk):
     note = get_object_or_404(Note, pk=pk)
     user = request.user
-    is_privileged = note.owner_id == user.id or user.is_superuser
+    is_privileged = note.owner_id == user.id or user.is_superuser or user.is_staff
     if note.status == Note.Status.REMOVED and not is_privileged:
         raise Http404
 
@@ -291,7 +301,7 @@ def note_download(request, pk):
     note = get_object_or_404(Note, pk=pk)
     user = request.user
 
-    if note.owner_id == user.id or user.is_superuser:
+    if note.owner_id == user.id or user.is_superuser or user.is_staff:
         return redirect("notes:file", pk=note.pk)
 
     if not visible_notes(user).filter(pk=note.pk).exists():
@@ -438,10 +448,10 @@ def note_appeal(request, pk):
 
 @login_required
 def appeals_list(request):
-    if not (request.user.is_superuser or request.user.class_teacher_of.exists()):
+    if not (request.user.is_superuser or request.user.is_staff or request.user.class_teacher_of.exists()):
         raise PermissionDenied("Only class teachers can review appeals.")
 
-    if request.user.is_superuser:
+    if request.user.is_superuser or request.user.is_staff:
         appeals = NoteAppeal.objects.all().select_related("note", "user", "decided_by", "note__batch")
     else:
         teacher_batches = request.user.class_teacher_of.all()
@@ -466,7 +476,7 @@ def appeals_list(request):
 def appeal_action(request, pk):
     appeal = get_object_or_404(NoteAppeal.objects.select_related("note", "note__batch", "user"), pk=pk)
     is_teacher = appeal.note.batch and appeal.note.batch.class_teacher_id == request.user.id
-    if not (request.user.is_superuser or is_teacher):
+    if not (request.user.is_superuser or request.user.is_staff or is_teacher):
         raise PermissionDenied
 
     if appeal.status != NoteAppeal.Status.OPEN:
@@ -569,10 +579,10 @@ def report_note(request, pk):
 
 @login_required
 def flagged_list(request):
-    if not (request.user.is_superuser or request.user.class_teacher_of.exists()):
+    if not (request.user.is_superuser or request.user.is_staff or request.user.class_teacher_of.exists()):
         raise PermissionDenied("Only class teachers can view flagged notes.")
 
-    if request.user.is_superuser:
+    if request.user.is_superuser or request.user.is_staff:
         flagged_notes = Note.objects.filter(status=Note.Status.FLAGGED).select_related(
             "owner", "batch", "department"
         ).prefetch_related("reports", "reports__user")
@@ -590,7 +600,7 @@ def flagged_list(request):
 def flagged_action(request, pk):
     note = get_object_or_404(Note.objects.select_related("batch", "owner"), pk=pk)
     is_teacher = note.batch and note.batch.class_teacher_id == request.user.id
-    if not (request.user.is_superuser or is_teacher):
+    if not (request.user.is_superuser or request.user.is_staff or is_teacher):
         raise PermissionDenied
 
     action = request.POST.get("action")
@@ -600,6 +610,11 @@ def flagged_action(request, pk):
         note.save(update_fields=["status", "status_before_flag"])
         NoteReport.objects.filter(note=note, resolved_at__isnull=True).update(
             resolved_at=timezone.now(), resolved_by=request.user
+        )
+        notify(
+            note.owner,
+            f'Flags on your note "{note.title}" were reviewed and dismissed. Your note is visible again.',
+            reverse("notes:detail", args=[note.pk]),
         )
         messages.success(request, f'Flags on "{note.title}" dismissed and note restored.')
     elif action == "remove":
@@ -638,7 +653,7 @@ def remove_note_view(request, pk):
 def note_edit(request, pk):
     note = get_object_or_404(Note, pk=pk)
     # Per Improvements.md: Restrict editing access so only the original creator/owner of the note can edit it.
-    if note.owner_id != request.user.id and not request.user.is_superuser:
+    if note.owner_id != request.user.id and not (request.user.is_superuser or request.user.is_staff):
         raise PermissionDenied("Only the original creator of this note can edit it.")
     if note.status == Note.Status.REMOVED:
         messages.error(request, "Removed notes cannot be edited.")
@@ -664,7 +679,7 @@ def note_delete(request, pk):
     note = get_object_or_404(Note, pk=pk)
     is_owner = (note.owner_id == request.user.id)
     is_teacher = (request.user.role == User.Role.LECTURER)
-    is_admin = request.user.is_superuser
+    is_admin = request.user.is_superuser or request.user.is_staff
 
     if not (is_owner or is_teacher or is_admin):
         raise PermissionDenied("You do not have permission to delete this note.")
@@ -674,6 +689,12 @@ def note_delete(request, pk):
     deducted_nuts = deduct_note_credits_on_delete(note)
     note.status = Note.Status.REMOVED
     note.save(update_fields=["status", "reward_paid"])
+
+    if note.owner_id != request.user.id:
+        msg = f'Your note "{title}" was deleted by a reviewer or administrator.'
+        if deducted_nuts > 0:
+            msg += f" {deducted_nuts} nuts were deducted."
+        notify(note.owner, msg, reverse("notes:list") + "?tab=mine")
 
     if deducted_nuts > 0:
         messages.success(request, f'Note "{title}" has been deleted. {deducted_nuts} nuts have been deducted from your account.')

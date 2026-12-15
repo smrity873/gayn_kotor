@@ -295,7 +295,7 @@ def set_meeting_link(session, user, link):
     """Sets or edits the meeting link. Either participant can do so before completion."""
     session = SwapSession.objects.select_for_update().get(pk=session.pk)
 
-    if user.id not in (session.teacher_id, session.learner_id) and not user.is_superuser:
+    if user.id not in (session.teacher_id, session.learner_id) and not (user.is_superuser or user.is_staff):
         raise PermissionDenied(_("Only session participants can set or edit the meeting link."))
 
     if session.status in (SwapSession.Status.COMPLETED, SwapSession.Status.CANCELLED, SwapSession.Status.NO_SHOW):
@@ -658,6 +658,19 @@ def resolve_all_swaps():
         resolved_count += 1
 
     return resolved_count
+
+
+def trigger_swaps_lazy():
+    """Runs swap resolution engine throttled by cache (at most once every 5 minutes)."""
+    from django.core.cache import cache
+
+    key = "swaps_resolution_engine_last_run"
+    if cache.add(key, "1", timeout=300):
+        try:
+            resolve_all_swaps()
+        except Exception:
+            cache.delete(key)
+            raise
 
 
 @transaction.atomic

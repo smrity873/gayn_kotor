@@ -91,6 +91,29 @@
                     <span class="ml-2 rounded-full bg-green-600 px-2 py-0.5 text-xs font-bold text-white">Class Representative</span>
                     {% endif %}
                 </p>
+                <div class="mt-2">
+                    {% if profile_user.role == 'student' %}
+                        {% if not membership or not membership.is_cr %}
+                            {% if pending_cr_request %}
+                            <span class="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
+                                <i class="fa-solid fa-clock"></i> CR Request Pending
+                            </span>
+                            {% endif %}
+                            <a href="{% url 'campus:role_requests' %}" class="ml-1 text-xs font-semibold text-green-700 hover:underline dark:text-green-300">
+                                {% if pending_cr_request %}View request &rarr;{% else %}Request CR role &rarr;{% endif %}
+                            </a>
+                        {% endif %}
+                    {% elif profile_user.role == 'lecturer' %}
+                        <a href="{% url 'campus:role_requests' %}" class="text-xs font-semibold text-blue-700 hover:underline dark:text-blue-300">
+                            Request Class Teacher role &rarr;
+                        </a>
+                        {% if pending_ct_requests %}
+                        <span class="ml-1 inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
+                            {{ pending_ct_requests|length }} pending
+                        </span>
+                        {% endif %}
+                    {% endif %}
+                </div>
             </div>
 
             <div class="rounded-xl bg-green-50/60 p-4 dark:bg-green-900/20">

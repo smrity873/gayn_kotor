@@ -7,6 +7,119 @@
     <h1 class="text-3xl font-bold text-green-900 dark:text-green-50">Manage your batch</h1>
     <p class="mt-1 text-green-900/70 dark:text-green-100/70">Approve join requests, appoint CRs, and manage student status.</p>
 
+    {% if is_admin %}
+    <!-- Admin: Pending Lecturer Approvals -->
+    {% if pending_lecturers %}
+    <div class="mt-8 rounded-2xl border border-purple-200 bg-card p-6 shadow-sm dark:border-purple-900/60 dark:bg-card-dark">
+        <h2 class="text-lg font-bold text-purple-900 dark:text-purple-200">
+            <i class="fa-solid fa-user-tie mr-1.5"></i> Pending Lecturer Account Approvals ({{ pending_lecturers|length }})
+        </h2>
+        <div class="mt-4 space-y-3">
+            {% for lec in pending_lecturers %}
+            <div class="flex flex-col gap-3 rounded-xl bg-purple-50/70 px-4 py-3 dark:bg-purple-950/30 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                    <p class="font-semibold text-green-950 dark:text-green-50">{{ lec.get_full_name|default:lec.username }}</p>
+                    <p class="text-xs text-green-900/60 dark:text-green-100/60">@{{ lec.username }} · ID: {{ lec.id_number }} · {{ lec.email }}</p>
+                </div>
+                <form method="post" action="{% url 'campus:lecturer_approval_action' lec.pk %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="approve">
+                    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                    <button type="submit" class="rounded-full bg-green-600 px-4 py-1.5 text-xs font-bold text-white transition hover:bg-green-700">
+                        Approve Lecturer
+                    </button>
+                </form>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Admin: Pending Class Teacher Requests -->
+    <div class="mt-8 rounded-2xl border border-blue-200 bg-card p-6 shadow-sm dark:border-blue-900/60 dark:bg-card-dark">
+        <h2 class="text-lg font-bold text-blue-900 dark:text-blue-200">
+            <i class="fa-solid fa-chalkboard-user mr-1.5"></i> Class Teacher Requests ({{ pending_ct_requests|length }})
+        </h2>
+        <p class="mt-0.5 text-xs text-green-900/60 dark:text-green-100/60">Lecturers requesting assignment as Class Teacher of a batch.</p>
+        <div class="mt-4 space-y-3">
+            {% for ct_req in pending_ct_requests %}
+            <div class="flex flex-col gap-3 rounded-xl bg-blue-50/70 px-4 py-3 dark:bg-blue-950/30 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                    <p class="font-semibold text-green-950 dark:text-green-50">
+                        {{ ct_req.lecturer.get_full_name|default:ct_req.lecturer.username }}
+                        <span class="text-xs font-normal text-blue-700 dark:text-blue-300">&rarr; {{ ct_req.batch }}</span>
+                    </p>
+                    <p class="text-xs text-green-900/60 dark:text-green-100/60">
+                        ID: {{ ct_req.lecturer.id_number }} · {{ ct_req.lecturer.email }}
+                        {% if ct_req.batch.class_teacher %} · Current Teacher: {{ ct_req.batch.class_teacher.get_full_name|default:ct_req.batch.class_teacher.username }}{% endif %}
+                    </p>
+                    {% if ct_req.message %}
+                    <p class="mt-1 text-xs italic text-green-900/80 dark:text-green-100/80">"{{ ct_req.message }}"</p>
+                    {% endif %}
+                </div>
+                <div class="flex gap-2">
+                    <form method="post" action="{% url 'campus:class_teacher_request_action' ct_req.pk %}">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="approve">
+                        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                        <button type="submit" class="rounded-full bg-green-600 px-4 py-1.5 text-xs font-bold text-white transition hover:bg-green-700">Approve</button>
+                    </form>
+                    <form method="post" action="{% url 'campus:class_teacher_request_action' ct_req.pk %}">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="reject">
+                        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                        <button type="submit" class="rounded-full border border-red-300 px-4 py-1.5 text-xs font-semibold text-red-600 transition hover:bg-red-50 dark:border-red-800 dark:text-red-400 dark:hover:bg-red-900/20">Reject</button>
+                    </form>
+                </div>
+            </div>
+            {% empty %}
+            <p class="text-sm text-green-900/60 dark:text-green-100/60">No pending Class Teacher requests.</p>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- Admin: User & Teacher Accounts -->
+    <div class="mt-8 rounded-2xl border border-red-200/80 bg-card p-6 shadow-sm dark:border-red-900/50 dark:bg-card-dark">
+        <h2 class="text-lg font-bold text-green-950 dark:text-green-50">
+            <i class="fa-solid fa-users-gear mr-1.5 text-forest dark:text-grass-light"></i> User &amp; Teacher Accounts ({{ managed_users|length }})
+        </h2>
+        <p class="mt-0.5 text-xs text-green-900/60 dark:text-green-100/60">Admins can remove any student or teacher account. Admin accounts are protected and cannot be deleted.</p>
+        <div class="mt-4 max-h-96 space-y-2.5 overflow-y-auto pr-1">
+            {% for u in managed_users %}
+            <div class="flex flex-col gap-2 rounded-xl border border-green-100 bg-canvas/60 px-4 py-3 dark:border-green-900/60 dark:bg-canvas-dark/50 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <p class="font-semibold text-green-950 dark:text-green-50">{{ u.get_full_name|default:u.username }}</p>
+                        {% if u.is_admin %}
+                        <span class="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">Admin (Protected)</span>
+                        {% elif u.role == 'lecturer' %}
+                        <span class="rounded-full bg-blue-100 px-2.5 py-0.5 text-[11px] font-bold text-blue-800 dark:bg-blue-900/40 dark:text-blue-200">Teacher</span>
+                        {% else %}
+                        <span class="rounded-full bg-green-100 px-2.5 py-0.5 text-[11px] font-bold text-green-800 dark:bg-green-900/40 dark:text-green-200">Student</span>
+                        {% endif %}
+                        {% if not u.is_active %}
+                        <span class="rounded-full bg-gray-200 px-2 py-0.5 text-[10px] font-semibold text-gray-700 dark:bg-gray-800 dark:text-gray-300">Inactive</span>
+                        {% endif %}
+                    </div>
+                    <p class="text-xs text-green-900/60 dark:text-green-100/60">@{{ u.username }} · ID: {{ u.id_number }} · {{ u.email }}</p>
+                </div>
+                {% if not u.is_admin %}
+                <form method="post" action="{% url 'campus:delete_user' u.pk %}" onsubmit="return confirm('Permanently delete {{ u.get_role_display|lower }} account @{{ u.username }}? This action cannot be undone.');">
+                    {% csrf_token %}
+                    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                    <button type="submit" class="rounded-full border border-red-300 px-3.5 py-1.5 text-xs font-semibold text-red-600 transition hover:bg-red-50 dark:border-red-800 dark:text-red-400 dark:hover:bg-red-900/30">
+                        <i class="fa-solid fa-trash-can mr-1"></i> Delete
+                    </button>
+                </form>
+                {% endif %}
+            </div>
+            {% empty %}
+            <p class="text-sm text-green-900/60 dark:text-green-100/60">No user accounts found.</p>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
     {% for item in items %}
     <div class="mt-8 rounded-2xl border border-green-100 bg-card p-6 shadow-sm dark:border-green-900/60 dark:bg-card-dark">
         <div class="flex items-center justify-between border-b border-green-100 pb-4 dark:border-green-900/60">
@@ -101,6 +214,43 @@
         </div>
         {% endif %}
 
+        <!-- Pending CR Requests (teachers only) -->
+        {% if item.is_teacher %}
+        <h3 class="mt-6 text-sm font-semibold uppercase tracking-wide text-amber-700 dark:text-amber-300">
+            CR Requests ({{ item.pending_cr_requests|length }})
+        </h3>
+        {% for cr_req in item.pending_cr_requests %}
+        <div class="mt-3 flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-3 dark:border-amber-800/60 dark:bg-amber-950/30 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+                <p class="font-semibold text-green-950 dark:text-green-50">
+                    {{ cr_req.student.get_full_name|default:cr_req.student.username }}
+                    <span class="ml-1.5 rounded-full bg-amber-200/80 px-2 py-0.5 text-[10px] font-bold text-amber-900 dark:bg-amber-900/60 dark:text-amber-200">CR Request</span>
+                </p>
+                <p class="text-xs text-green-900/60 dark:text-green-100/60">ID: {{ cr_req.student.id_number }} · {{ cr_req.student.email }}</p>
+                {% if cr_req.message %}
+                <p class="mt-1 text-xs italic text-green-900/80 dark:text-green-100/80">"{{ cr_req.message }}"</p>
+                {% endif %}
+            </div>
+            <div class="flex gap-2">
+                <form method="post" action="{% url 'campus:cr_request_action' cr_req.pk %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="approve">
+                    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                    <button type="submit" class="rounded-full bg-forest px-4 py-1.5 text-xs font-bold text-white transition hover:bg-forest-deep">Approve CR</button>
+                </form>
+                <form method="post" action="{% url 'campus:cr_request_action' cr_req.pk %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="reject">
+                    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                    <button type="submit" class="rounded-full border border-red-300 px-4 py-1.5 text-xs font-semibold text-red-600 transition hover:bg-red-50 dark:border-red-800 dark:text-red-400 dark:hover:bg-red-900/20">Reject</button>
+                </form>
+            </div>
+        </div>
+        {% empty %}
+        <p class="mt-2 text-xs text-green-900/60 dark:text-green-100/60">No pending CR requests.</p>
+        {% endfor %}
+        {% endif %}
+
         <!-- Pending requests (teachers only) -->
         {% if item.is_teacher %}
         <h3 class="mt-6 text-sm font-semibold uppercase tracking-wide text-green-900/60 dark:text-green-100/60">
@@ -183,7 +333,7 @@
                 {% endif %}
 
                 <!-- Suspend button (Teacher or CR for regular students) -->
-                {% if m.user.is_active %}
+                {% if m.user.is_active and not m.user.is_admin %}
                     {% if item.is_teacher or item.is_cr and not m.is_cr and m.user.pk != request.user.pk %}
                     <details class="relative inline-block">
                         <summary class="cursor-pointer list-none rounded-full border border-red-300 px-3 py-1 text-xs font-semibold text-red-600 transition hover:bg-red-50 dark:border-red-800 dark:text-red-400 dark:hover:bg-red-900/30">
@@ -200,6 +350,14 @@
                         </div>
                     </details>
                     {% endif %}
+                {% endif %}
+
+                {% if is_admin and not m.user.is_admin %}
+                <form method="post" action="{% url 'campus:delete_user' m.user.pk %}" onsubmit="return confirm('Permanently delete user @{{ m.user.username }}?');">
+                    {% csrf_token %}
+                    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                    <button type="submit" class="rounded-full bg-red-600 px-3 py-1 text-xs font-semibold text-white transition hover:bg-red-700">Delete User</button>
+                </form>
                 {% endif %}
             </div>
         </div>
