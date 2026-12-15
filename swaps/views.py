@@ -156,7 +156,7 @@ def post_create(request):
 def post_edit(request, pk):
     """Edits an existing skill post."""
     post = get_object_or_404(SkillPost, pk=pk)
-    if post.user_id != request.user.id and not request.user.is_superuser:
+    if post.user_id != request.user.id and not (request.user.is_superuser or request.user.is_staff):
         raise PermissionDenied(_("You can only edit your own posts."))
 
     if request.method == "POST":
@@ -176,7 +176,7 @@ def post_edit(request, pk):
 def post_deactivate(request, pk):
     """Deactivates or toggles active status of a skill post."""
     post = get_object_or_404(SkillPost, pk=pk)
-    if post.user_id != request.user.id and not request.user.is_superuser:
+    if post.user_id != request.user.id and not (request.user.is_superuser or request.user.is_staff):
         raise PermissionDenied(_("You can only modify your own posts."))
 
     post.is_active = not post.is_active
@@ -191,7 +191,7 @@ def post_deactivate(request, pk):
 def post_delete(request, pk):
     """Deletes a skill post."""
     post = get_object_or_404(SkillPost, pk=pk)
-    if post.user_id != request.user.id and not request.user.is_superuser:
+    if post.user_id != request.user.id and not (request.user.is_superuser or request.user.is_staff):
         raise PermissionDenied(_("You can only delete your own posts."))
 
     name = post.skill_name
@@ -252,7 +252,7 @@ def session_detail(request, pk):
 
     is_teacher = (session.teacher_id == request.user.id)
     is_learner = (session.learner_id == request.user.id)
-    is_admin = request.user.is_superuser
+    is_admin = request.user.is_superuser or request.user.is_staff
 
     if not (is_teacher or is_learner or is_admin):
         raise PermissionDenied(_("You do not have permission to view this session."))

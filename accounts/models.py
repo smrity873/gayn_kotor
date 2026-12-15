@@ -4,8 +4,10 @@ import uuid
 
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import models
+from django.db.models.signals import pre_delete
+from django.dispatch import receiver
 from django.utils.translation import gettext_lazy as _
 
 
@@ -57,6 +59,21 @@ class User(AbstractUser):
     @property
     def is_verified(self):
         return self.email_verified_at is not None
+
+    @property
+    def is_admin(self):
+        return bool(self.is_superuser or self.is_staff)
+
+    @property
+    def is_cr(self):
+        if self.role != self.Role.STUDENT:
+            return False
+        membership = getattr(self, "membership", None)
+        return bool(
+            membership is not None
+            and membership.is_cr
+            and membership.status == "approved"
+        )
 
     @property
     def avatar_url(self):
@@ -116,7 +133,7 @@ class User(AbstractUser):
 
     def clean(self):
         super().clean()
-        if self.is_superuser:
+        if self.is_superuser or self.is_staff:
             return
         id_number = self.id_number or ""
         if self.role == self.Role.STUDENT:
@@ -130,5 +147,16 @@ class User(AbstractUser):
                     {"id_number": _("Teacher ID must be 3 to 30 characters (letters, digits, hyphen).")}
                 )
 
+    def delete(self, *args, **kwargs):
+        if self.is_superuser or self.is_staff:
+            raise PermissionDenied(_("Admin user accounts cannot be deleted."))
+        return super().delete(*args, **kwargs)
+
     def __str__(self):
         return self.get_full_name() or self.username
+
+
+@receiver(pre_delete, sender=User)
+def prevent_admin_user_deletion(sender, instance, **kwargs):
+    if instance.is_superuser or instance.is_staff:
+        raise PermissionDenied(_("Admin user accounts cannot be deleted."))

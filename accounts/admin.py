@@ -1,5 +1,6 @@
-from django.contrib import admin
+from django.contrib import admin, messages
 from django.contrib.auth.admin import UserAdmin
+from django.core.exceptions import PermissionDenied
 from django.urls import reverse
 
 from notifications.services import notify
@@ -40,3 +41,25 @@ class CustomUserAdmin(UserAdmin):
                 "Your lecturer account has been approved! Welcome to Gayn Kotor.",
                 reverse("core:dashboard"),
             )
+
+    def has_delete_permission(self, request, obj=None):
+        if obj is not None and (obj.is_superuser or obj.is_staff):
+            return False
+        return super().has_delete_permission(request, obj=obj)
+
+    def delete_model(self, request, obj):
+        if obj.is_superuser or obj.is_staff:
+            raise PermissionDenied("Admin user accounts cannot be deleted.")
+        super().delete_model(request, obj)
+
+    def delete_queryset(self, request, queryset):
+        protected = queryset.filter(is_superuser=True) | queryset.filter(is_staff=True)
+        if protected.exists():
+            self.message_user(
+                request,
+                "Admin user accounts cannot be deleted and were skipped.",
+                level=messages.WARNING,
+            )
+        removable = queryset.filter(is_superuser=False, is_staff=False)
+        if removable.exists():
+            super().delete_queryset(request, removable)

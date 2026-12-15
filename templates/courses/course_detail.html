@@ -134,7 +134,7 @@
 
                 <!-- Action Button -->
                 <div class="pt-2">
-                    {% if is_seller or user.is_superuser %}
+                    {% if is_seller or user.is_admin %}
                     <div class="space-y-2">
                         <a href="{% url 'courses:course_edit' course.id %}"
                             class="block w-full rounded-2xl bg-forest px-6 py-3.5 text-center text-sm font-bold text-white shadow-md hover:bg-forest-deep transition">

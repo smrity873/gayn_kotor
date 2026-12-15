@@ -188,7 +188,7 @@ def approve_cr_request(req, reviewer, note=""):
     locked = CRRequest.objects.select_for_update().get(pk=req.pk)
 
     batch = Batch.objects.select_related("department", "class_teacher").get(pk=locked.batch_id)
-    is_authorized = bool(reviewer and (reviewer.is_superuser or batch.class_teacher_id == reviewer.pk))
+    is_authorized = bool(reviewer and (reviewer.is_superuser or reviewer.is_staff or batch.class_teacher_id == reviewer.pk))
     if not is_authorized:
         raise PermissionDenied(_("Only the batch Class Teacher or an administrator can approve CR requests."))
 
@@ -247,7 +247,7 @@ def reject_cr_request(req, reviewer, note=""):
     locked = CRRequest.objects.select_for_update().get(pk=req.pk)
 
     batch = locked.batch
-    is_authorized = bool(reviewer and (reviewer.is_superuser or batch.class_teacher_id == reviewer.pk))
+    is_authorized = bool(reviewer and (reviewer.is_superuser or reviewer.is_staff or batch.class_teacher_id == reviewer.pk))
     if not is_authorized:
         raise PermissionDenied(_("Only the batch Class Teacher or an administrator can reject CR requests."))
 

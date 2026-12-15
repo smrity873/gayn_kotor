@@ -206,7 +206,7 @@
     <a href="{% url 'campus:role_requests' %}" class="mb-2 block rounded-full border border-blue-600 py-2.5 text-center font-semibold text-blue-700 transition hover:bg-blue-50 dark:border-blue-400 dark:text-blue-300 dark:hover:bg-blue-900/40">Role & CR Requests</a>
 
     {% if user.is_superuser or user.is_staff or user.class_teacher_of.exists or user.membership.is_cr %}
-    {% if user.is_superuser or user.class_teacher_of.exists or user.membership.is_cr %}
+    {% if user.is_admin or user.class_teacher_of.exists or user.membership.is_cr %}
     <a href="{% url 'notes:review_list' %}" class="mb-2 block rounded-full border border-green-600 py-2.5 text-center font-semibold text-green-700 transition hover:bg-green-50 dark:border-green-400 dark:text-green-300 dark:hover:bg-green-900/50">Review notes</a>
     {% endif %}
     <a href="{% url 'campus:manage' %}" class="mb-2 block rounded-full border border-green-600 py-2.5 text-center font-semibold text-green-700 transition hover:bg-green-50 dark:border-green-400 dark:text-green-300 dark:hover:bg-green-900/50">Manage Batch</a>

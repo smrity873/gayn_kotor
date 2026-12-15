@@ -110,7 +110,7 @@
 
     {% include "partials/navbar.html" %}
 
-    {% if REQUIRE_EMAIL_VERIFICATION and user.is_authenticated and not user.is_verified %}
+    {% if REQUIRE_EMAIL_VERIFICATION and user.is_authenticated and not user.is_verified and not user.is_admin %}
     <div class="border-b border-amber-300 bg-amber-50 px-3 py-2 text-center text-xs sm:text-sm text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/60 dark:text-amber-200">
         <div class="mx-auto flex max-w-7xl flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2">
             <span>Please verify your email address (<strong>{{ user.email }}</strong>) to upload notes, unlock files, and earn rewards.</span>

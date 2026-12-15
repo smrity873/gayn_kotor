@@ -38,7 +38,7 @@ class NoteForm(forms.ModelForm):
         self.fields["file"].widget.attrs["accept"] = "application/pdf"
         self.fields["file"].help_text = f"PDF only, up to {getattr(settings, 'NOTE_MAX_UPLOAD_MB', 20)} MB."
 
-        if user is not None and user.role == User.Role.LECTURER:
+        if user is not None and (user.role == User.Role.LECTURER or (user.is_admin and getattr(user, "membership", None) is None)):
             self.fields["visibility"].choices = [
                 c for c in Note.Visibility.choices if c[0] != Note.Visibility.BATCH
             ]
@@ -77,7 +77,7 @@ class NoteEditForm(forms.ModelForm):
             attrs={"class": INPUT_CLASSES}
         )
 
-        if user is not None and user.role == User.Role.LECTURER:
+        if user is not None and (user.role == User.Role.LECTURER or (user.is_admin and getattr(user, "membership", None) is None)):
             self.fields["visibility"].choices = [
                 c for c in Note.Visibility.choices if c[0] != Note.Visibility.BATCH
             ]

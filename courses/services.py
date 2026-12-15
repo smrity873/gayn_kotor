@@ -21,7 +21,7 @@ def can_sell(user) -> bool:
     """
     if not user or not user.is_authenticated:
         return False
-    if user.is_superuser:
+    if user.is_superuser or user.is_staff:
         return True
     if getattr(settings, "REQUIRE_EMAIL_VERIFICATION", False) and not (
         getattr(user, "is_email_verified", False) or getattr(user, "is_verified", False)

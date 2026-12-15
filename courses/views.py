@@ -109,7 +109,7 @@ def course_detail(request, pk):
     )
 
     is_seller = request.user.is_authenticated and request.user == course.instructor
-    is_admin = request.user.is_authenticated and request.user.is_superuser
+    is_admin = request.user.is_authenticated and (request.user.is_superuser or request.user.is_staff)
 
     if course.status != Course.Status.PUBLISHED and not (is_seller or is_admin):
         raise Http404(_("Course not found or not published."))
@@ -204,7 +204,7 @@ def course_edit(request, pk):
     _check_courses_enabled()
 
     course = get_object_or_404(Course, pk=pk)
-    if course.instructor != request.user and not request.user.is_superuser:
+    if course.instructor != request.user and not (request.user.is_superuser or request.user.is_staff):
         raise PermissionDenied(_("You cannot edit this course."))
 
     if course.status == Course.Status.PUBLISHED:
@@ -246,7 +246,7 @@ def course_publish_toggle(request, pk):
     _check_courses_enabled()
 
     course = get_object_or_404(Course, pk=pk)
-    if course.instructor != request.user and not request.user.is_superuser:
+    if course.instructor != request.user and not (request.user.is_superuser or request.user.is_staff):
         raise PermissionDenied(_("You cannot publish this course."))
 
     if course.status == Course.Status.PUBLISHED:
@@ -305,7 +305,7 @@ def lesson_create(request, course_pk):
     _check_courses_enabled()
 
     course = get_object_or_404(Course, pk=course_pk)
-    if course.instructor != request.user and not request.user.is_superuser:
+    if course.instructor != request.user and not (request.user.is_superuser or request.user.is_staff):
         raise PermissionDenied(_("You cannot add lessons to this course."))
 
     if course.status == Course.Status.PUBLISHED:
@@ -337,7 +337,7 @@ def lesson_edit(request, pk):
 
     lesson = get_object_or_404(Lesson.objects.select_related("course"), pk=pk)
     course = lesson.course
-    if course.instructor != request.user and not request.user.is_superuser:
+    if course.instructor != request.user and not (request.user.is_superuser or request.user.is_staff):
         raise PermissionDenied(_("You cannot edit this lesson."))
 
     if course.status == Course.Status.PUBLISHED:
@@ -375,7 +375,7 @@ def lesson_delete(request, pk):
 
     lesson = get_object_or_404(Lesson.objects.select_related("course"), pk=pk)
     course = lesson.course
-    if course.instructor != request.user and not request.user.is_superuser:
+    if course.instructor != request.user and not (request.user.is_superuser or request.user.is_staff):
         raise PermissionDenied(_("You cannot delete this lesson."))
 
     if course.status == Course.Status.PUBLISHED:
@@ -449,7 +449,7 @@ def course_learn(request, pk):
     )
 
     is_seller = request.user == course.instructor
-    is_admin = request.user.is_superuser
+    is_admin = request.user.is_superuser or request.user.is_staff
     has_purchased = CoursePurchase.objects.filter(
         user=request.user, course=course, is_successful=True
     ).exists()
@@ -555,7 +555,7 @@ def lesson_stream(request, pk):
     if lesson.is_free_preview:
         can_stream = True
     elif request.user.is_authenticated:
-        if request.user.is_superuser or request.user == course.instructor:
+        if request.user.is_superuser or request.user.is_staff or request.user == course.instructor:
             can_stream = True
         elif CoursePurchase.objects.filter(user=request.user, course=course, is_successful=True).exists():
             can_stream = True
@@ -629,7 +629,7 @@ def course_delete(request, pk):
     """Delete a course and all associated lessons and media, deducting its respected nuts."""
     _check_courses_enabled()
     course = get_object_or_404(Course, pk=pk)
-    if course.instructor_id != request.user.id and not request.user.is_superuser:
+    if course.instructor_id != request.user.id and not (request.user.is_superuser or request.user.is_staff):
         raise PermissionDenied(_("Only the instructor or an administrator can delete this course."))
 
     title = course.title

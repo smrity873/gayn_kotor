@@ -295,7 +295,7 @@ def set_meeting_link(session, user, link):
     """Sets or edits the meeting link. Either participant can do so before completion."""
     session = SwapSession.objects.select_for_update().get(pk=session.pk)
 
-    if user.id not in (session.teacher_id, session.learner_id) and not user.is_superuser:
+    if user.id not in (session.teacher_id, session.learner_id) and not (user.is_superuser or user.is_staff):
         raise PermissionDenied(_("Only session participants can set or edit the meeting link."))
 
     if session.status in (SwapSession.Status.COMPLETED, SwapSession.Status.CANCELLED, SwapSession.Status.NO_SHOW):

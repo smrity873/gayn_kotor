@@ -375,3 +375,102 @@ class CampusRoleRequestWorkflowTests(TestCase):
         self.assertTrue(
             Notification.objects.filter(user=self.admin, message__icontains="Class Teacher request").exists()
         )
+
+    def test_admin_can_delete_student_and_teacher_but_not_admin_accounts(self):
+        staff_admin = User.objects.create_user(
+            username="staff_protected",
+            email="staff_protected@example.com",
+            password="AdminPass123!",
+            id_number="STF-200",
+            is_staff=True,
+        )
+
+        # Non-admins (teacher and student) cannot delete users
+        self.client.force_login(self.teacher)
+        self.assertEqual(
+            self.client.post(reverse("campus:delete_user", args=[self.student1.pk])).status_code,
+            403,
+        )
+        self.client.force_login(self.student2)
+        self.assertEqual(
+            self.client.post(reverse("campus:delete_user", args=[self.student1.pk])).status_code,
+            403,
+        )
+
+        # Admin sees User & Teacher Accounts directory with protected admins
+        self.client.force_login(self.admin)
+        resp_manage = self.client.get(reverse("campus:manage"))
+        self.assertEqual(resp_manage.status_code, 200)
+        self.assertContains(resp_manage, "Admin (Protected)")
+
+        # Admin cannot delete self or another staff admin
+        self.assertEqual(
+            self.client.post(reverse("campus:delete_user", args=[self.admin.pk])).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.post(reverse("campus:delete_user", args=[staff_admin.pk])).status_code,
+            403,
+        )
+        self.assertTrue(User.objects.filter(pk=self.admin.pk).exists())
+        self.assertTrue(User.objects.filter(pk=staff_admin.pk).exists())
+
+        # Admin CAN delete student and teacher accounts
+        stu_pk = self.student1.pk
+        lec_pk = self.other_lecturer.pk
+        res_del_stu = self.client.post(reverse("campus:delete_user", args=[stu_pk]))
+        self.assertRedirects(res_del_stu, reverse("campus:manage"))
+        self.assertFalse(User.objects.filter(pk=stu_pk).exists())
+
+        res_del_lec = self.client.post(reverse("campus:delete_user", args=[lec_pk]))
+        self.assertRedirects(res_del_lec, reverse("campus:manage"))
+        self.assertFalse(User.objects.filter(pk=lec_pk).exists())
+
+    def test_staff_admin_has_unrestricted_permissions_across_modules(self):
+        from decimal import Decimal
+        from courses.models import Course
+        from courses.services import can_sell
+        from payments.models import PaymentOrder
+        from swaps.models import SkillPost
+
+        staff_admin = User.objects.create_user(
+            username="full_staff_admin",
+            email="full_staff@example.com",
+            password="AdminPass123!",
+            id_number="STF-300",
+            is_staff=True,
+        )
+        course = Course.objects.create(
+            instructor=self.teacher,
+            title="Intro to Signals",
+            category=Course.Category.ACADEMIC,
+            description="Course desc",
+            price=Decimal("500.00"),
+            status=Course.Status.DRAFT,
+        )
+        skill_post = SkillPost.objects.create(
+            user=self.student1,
+            kind=SkillPost.Kind.OFFER,
+            skill_name="Django Mentoring",
+        )
+        order = PaymentOrder.objects.create(
+            user=self.student1,
+            purpose=PaymentOrder.Purpose.CREDIT_TOPUP,
+            amount_bdt=Decimal("100.00"),
+        )
+
+        self.assertTrue(can_sell(staff_admin))
+        self.client.force_login(staff_admin)
+        self.assertEqual(self.client.get(reverse("campus:manage")).status_code, 200)
+        self.assertEqual(self.client.get(reverse("courses:course_edit", args=[course.pk])).status_code, 200)
+        self.assertEqual(self.client.get(reverse("swaps:post_edit", args=[skill_post.pk])).status_code, 200)
+        self.assertEqual(self.client.get(reverse("payments:order_detail", args=[order.pk])).status_code, 200)
+
+        # Staff admin can also change CR of a batch
+        res_cr = self.client.post(
+            reverse("campus:change_cr", args=[self.batch.pk]),
+            {"membership_id": str(self.student1.membership.pk)},
+        )
+        self.assertRedirects(res_cr, reverse("campus:manage"))
+        self.student1.membership.refresh_from_db()
+        self.assertTrue(self.student1.membership.is_cr)

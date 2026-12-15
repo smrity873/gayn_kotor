@@ -181,6 +181,7 @@ def manage(request):
 
     pending_ct_requests = []
     pending_lecturers = []
+    managed_users = []
     if is_admin:
         pending_ct_requests = list(
             ClassTeacherRequest.objects.filter(status=ClassTeacherRequest.Status.PENDING)
@@ -194,6 +195,10 @@ def manage(request):
                 suspended_at__isnull=True,
             ).order_by("date_joined")
         )
+        managed_users = list(
+            User.objects.select_related("membership", "membership__batch")
+            .order_by("-is_superuser", "-is_staff", "role", "username")
+        )
 
     return render(
         request,
@@ -203,6 +208,7 @@ def manage(request):
             "is_admin": is_admin,
             "pending_ct_requests": pending_ct_requests,
             "pending_lecturers": pending_lecturers,
+            "managed_users": managed_users,
         },
     )
 
@@ -309,11 +315,38 @@ def lecturer_approval_action(request, pk):
 
 @login_required
 @require_POST
+def delete_user_account(request, pk):
+    """Allow administrators to delete any non-admin user or teacher account."""
+    if not (request.user.is_superuser or request.user.is_staff):
+        raise PermissionDenied(_("Only administrators can delete user accounts."))
+
+    target = get_object_or_404(User, pk=pk)
+    if target.is_superuser or target.is_staff:
+        raise PermissionDenied(_("Admin user accounts cannot be deleted."))
+
+    name = target.get_full_name() or target.username
+    username = target.username
+    role_label = target.get_role_display()
+    target.delete()
+    messages.success(
+        request,
+        _("%(role)s account %(name)s (@%(username)s) has been deleted.")
+        % {"role": role_label, "name": name, "username": username},
+    )
+
+    next_url = request.POST.get("next")
+    if next_url and next_url.startswith("/"):
+        return redirect(next_url)
+    return redirect("campus:manage")
+
+
+@login_required
+@require_POST
 def change_batch_cr(request, batch_id):
     """Allows the class teacher or admin to change or unassign the Class Representative for a batch."""
     batch = get_object_or_404(Batch.objects.select_related("department"), pk=batch_id)
     user = request.user
-    if not (user.is_superuser or batch.class_teacher_id == user.pk):
+    if not (user.is_superuser or user.is_staff or batch.class_teacher_id == user.pk):
         raise PermissionDenied("Only the class teacher or an administrator can change the CR.")
 
     membership_id = request.POST.get("membership_id", "").strip()
@@ -392,7 +425,7 @@ def membership_action(request, pk):
     action = request.POST.get("action")
     name = target_user.get_full_name() or target_user.username
 
-    is_teacher = bool(user.is_superuser or batch.class_teacher_id == user.pk)
+    is_teacher = bool(user.is_superuser or user.is_staff or batch.class_teacher_id == user.pk)
     is_cr = bool(
         hasattr(user, "membership")
         and user.membership.batch_id == batch.pk
@@ -463,9 +496,11 @@ def membership_action(request, pk):
     elif action == "suspend":
         if target_user.pk == user.pk:
             raise PermissionDenied("You cannot suspend your own account.")
-        if target_user.role == User.Role.LECTURER and not user.is_superuser:
+        if target_user.is_superuser or target_user.is_staff:
+            raise PermissionDenied("Admin user accounts cannot be suspended.")
+        if target_user.role == User.Role.LECTURER and not (user.is_superuser or user.is_staff):
             raise PermissionDenied
-        if batch.class_teacher_id == target_user.pk:
+        if batch.class_teacher_id == target_user.pk and not (user.is_superuser or user.is_staff):
             raise PermissionDenied
 
         if is_teacher:

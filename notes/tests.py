@@ -1,7 +1,7 @@
 from datetime import timedelta
 from django.conf import settings
 from django.core.exceptions import PermissionDenied
-from django.test import Client, TestCase
+from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -560,4 +560,106 @@ class ImprovementsFeaturesTests(TestCase):
         # Must redirect to login page
         self.assertEqual(resp.status_code, 302)
         self.assertIn("/accounts/login/", resp["Location"])
+
+    def test_cr_note_upload_shows_class_teacher_review_message(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        cr_student = make_student(batch=self.batch, cr=True, username="cr_uploader")
+
+        # Regular student upload page still mentions CR
+        self.client.force_login(self.other_student)
+        resp_regular = self.client.get(reverse("notes:upload"))
+        self.assertEqual(resp_regular.status_code, 200)
+        self.assertContains(resp_regular, "Your CR will review it.")
+
+        # CR upload page must tell the CR that the class teacher will review it
+        self.client.force_login(cr_student)
+        resp_get = self.client.get(reverse("notes:upload"))
+        self.assertEqual(resp_get.status_code, 200)
+        self.assertContains(resp_get, "Waiting for your class teacher to review it.")
+        self.assertNotContains(resp_get, "Your CR will review it.")
+
+        # CR uploads a note -> confirmation message, My Notes card, and note detail all say class teacher
+        pdf_file = SimpleUploadedFile("cr_notes.pdf", b"%PDF-1.4\n%test\n", content_type="application/pdf")
+        resp_post = self.client.post(
+            reverse("notes:upload"),
+            {
+                "title": "CR Operating Systems Notes",
+                "course_code": "CSE301",
+                "department": self.dept.pk,
+                "semester": 5,
+                "description": "Uploaded by CR",
+                "visibility": Note.Visibility.PUBLIC,
+                "file": pdf_file,
+            },
+            follow=True,
+        )
+        self.assertEqual(resp_post.status_code, 200)
+        self.assertContains(resp_post, "Waiting for your class teacher to review it.")
+        self.assertNotContains(resp_post, "Your CR will review it soon.")
+
+        uploaded_note = Note.objects.get(title="CR Operating Systems Notes")
+        self.assertEqual(uploaded_note.status, Note.Status.PENDING)
+
+        resp_mine = self.client.get(reverse("notes:list") + "?tab=mine")
+        self.assertContains(resp_mine, "Waiting for your class teacher to review it.")
+        self.assertNotContains(resp_mine, "Waiting for your CR to review it.")
+
+        resp_detail = self.client.get(reverse("notes:detail", args=[uploaded_note.pk]))
+        self.assertContains(resp_detail, "Waiting for your class teacher to review it.")
+        self.assertNotContains(resp_detail, "Your CR will review this note soon.")
+
+    @override_settings(REQUIRE_EMAIL_VERIFICATION=True)
+    def test_unverified_staff_admin_without_membership_can_upload_and_review(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        staff_admin = User.objects.create_user(
+            username="staff_admin_notes",
+            email="staff_admin_notes@example.com",
+            password="Pass1234!",
+            id_number="ADM-1001",
+            is_staff=True,
+            is_email_verified=False,
+        )
+        pending_note = make_note(
+            owner=self.other_student,
+            batch=self.batch,
+            department=self.dept,
+            status=Note.Status.PENDING,
+            title="Pending Student Note",
+        )
+
+        self.client.force_login(staff_admin)
+        # Can open and submit upload without BatchMembership and without email verification
+        resp_get = self.client.get(reverse("notes:upload"))
+        self.assertEqual(resp_get.status_code, 200)
+
+        pdf_file = SimpleUploadedFile("admin_notes.pdf", b"%PDF-1.4\n%test\n", content_type="application/pdf")
+        resp_post = self.client.post(
+            reverse("notes:upload"),
+            {
+                "title": "Admin Reference Guide",
+                "course_code": "CSE101",
+                "department": self.dept.pk,
+                "semester": 1,
+                "description": "Published by admin",
+                "visibility": Note.Visibility.PUBLIC,
+                "file": pdf_file,
+            },
+        )
+        self.assertRedirects(resp_post, reverse("notes:list"))
+        admin_note = Note.objects.get(title="Admin Reference Guide")
+        self.assertEqual(admin_note.status, Note.Status.APPROVED)
+
+        # Can review, view appeals, and view flagged notes
+        self.assertEqual(self.client.get(reverse("notes:review_list")).status_code, 200)
+        self.assertEqual(self.client.get(reverse("notes:appeals_list")).status_code, 200)
+        self.assertEqual(self.client.get(reverse("notes:flagged_list")).status_code, 200)
+        resp_approve = self.client.post(
+            reverse("notes:review_action", args=[pending_note.pk]),
+            {"action": "approve"},
+        )
+        self.assertRedirects(resp_approve, reverse("notes:review_list"))
+        pending_note.refresh_from_db()
+        self.assertEqual(pending_note.status, Note.Status.APPROVED)
 
