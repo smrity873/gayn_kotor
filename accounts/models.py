@@ -77,59 +77,17 @@ class User(AbstractUser):
 
     @property
     def avatar_url(self):
-        # 1. Prefer the stored database link
-        if self.profile_picture_url:
-            url = self.profile_picture_url
-            from core.storage import is_s3_url_expired
-            # Refresh if expired and profile_picture is available
-            if is_s3_url_expired(url) and self.profile_picture:
-                try:
-                    fresh_url = self.profile_picture.url
-                    if fresh_url and fresh_url != url:
-                        self.profile_picture_url = fresh_url
-                        if self.pk:
-                            User.objects.filter(pk=self.pk).update(profile_picture_url=fresh_url)
-                        return fresh_url
-                except Exception:
-                    pass
-            # Refresh if it was saved with a local /media/ path or unsigned neon URL
-            if ("/media/" in url or ("neon.tech" in url and "X-Amz-" not in url)) and self.profile_picture:
-                try:
-                    fresh_url = self.profile_picture.url
-                    if fresh_url and fresh_url.startswith("http"):
-                        self.profile_picture_url = fresh_url
-                        if self.pk:
-                            User.objects.filter(pk=self.pk).update(profile_picture_url=fresh_url)
-                        return fresh_url
-                except Exception:
-                    pass
-            return url
-
-        if self.profile_picture:
-            try:
-                url = self.profile_picture.url
-                if url:
-                    if url.startswith("http") and self.pk:
-                        self.profile_picture_url = url
-                        User.objects.filter(pk=self.pk).update(profile_picture_url=url)
-                    return url
-            except Exception:
-                pass
-        return ""
+        from core.storage import resolve_stored_file_url
+        return resolve_stored_file_url(self, "profile_picture", "profile_picture_url")
 
     REQUIRED_FIELDS = []
 
     def save(self, *args, **kwargs):
-        if self.profile_picture:
-            try:
-                url = self.profile_picture.url
-                if url and (url.startswith("http://") or url.startswith("https://")):
-                    self.profile_picture_url = url
-            except Exception:
-                pass
-        elif not self.profile_picture and self.profile_picture_url:
-            self.profile_picture_url = ""
+        from core.storage import prepare_cleared_url_fields, sync_saved_file_urls
+        pairs = [("profile_picture", "profile_picture_url")]
+        prepare_cleared_url_fields(self, pairs, kwargs)
         super().save(*args, **kwargs)
+        sync_saved_file_urls(self, pairs, kwargs.get("update_fields"))
 
     def clean(self):
         super().clean()

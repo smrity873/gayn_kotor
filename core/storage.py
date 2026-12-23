@@ -1,5 +1,5 @@
 from datetime import datetime, timedelta, timezone
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 from django.conf import settings
 from django.core.files.storage import FileSystemStorage
 from storages.backends.s3boto3 import S3Boto3Storage
@@ -26,6 +26,110 @@ def is_s3_url_expired(url: str, buffer_seconds: int = 3600) -> bool:
         return now >= (expiration_time - timedelta(seconds=buffer_seconds))
     except Exception:
         return False
+
+
+def is_s3_url_stale_for_field(url: str, field_file) -> bool:
+    """
+    Return True when stored URL is expired, local/unsigned, or does not reference field_file.name.
+    """
+    if not url:
+        return True
+    if is_s3_url_expired(url):
+        return True
+    try:
+        parsed = urlparse(url)
+        if not parsed.scheme or ("/media/" in parsed.path and not parsed.netloc):
+            return True
+        if "neon.tech" in parsed.netloc and "X-Amz-" not in parsed.query:
+            return True
+        if field_file:
+            name = (getattr(field_file, "name", "") or "").lstrip("/")
+            if name and parsed.scheme and name not in unquote(parsed.path):
+                return True
+    except Exception:
+        pass
+    return False
+
+
+def resolve_stored_file_url(instance, file_field_name: str, url_field_name: str) -> str:
+    """
+    Return an accessible URL for a FileField/ImageField paired with a persisted URL column,
+    self-healing expired or mismatched S3 links in the database.
+    """
+    field_file = getattr(instance, file_field_name, None)
+    stored_url = getattr(instance, url_field_name, "") or ""
+    model_cls = type(instance)
+
+    if stored_url:
+        if field_file and is_s3_url_stale_for_field(stored_url, field_file):
+            try:
+                fresh_url = field_file.url
+                if fresh_url and fresh_url.startswith(("http://", "https://")) and fresh_url != stored_url:
+                    setattr(instance, url_field_name, fresh_url)
+                    if instance.pk:
+                        model_cls.objects.filter(pk=instance.pk).update(**{url_field_name: fresh_url})
+                    return fresh_url
+            except Exception:
+                pass
+        return stored_url
+
+    if field_file:
+        try:
+            url = field_file.url
+            if url:
+                if url.startswith(("http://", "https://")) and instance.pk:
+                    setattr(instance, url_field_name, url)
+                    model_cls.objects.filter(pk=instance.pk).update(**{url_field_name: url})
+                return url
+        except Exception:
+            pass
+    return ""
+
+
+def prepare_cleared_url_fields(instance, field_pairs, kwargs) -> None:
+    """Clear stored DB URL columns before save when an existing file field was cleared."""
+    if not instance.pk:
+        return
+    update_fields = kwargs.get("update_fields")
+    updated = set(update_fields) if update_fields is not None else None
+    for file_field_name, url_field_name in field_pairs:
+        if updated is not None and file_field_name not in updated and url_field_name not in updated:
+            continue
+        field_file = getattr(instance, file_field_name, None)
+        stored_url = getattr(instance, url_field_name, "") or ""
+        if not field_file and stored_url:
+            setattr(instance, url_field_name, "")
+            if updated is not None:
+                updated.add(url_field_name)
+    if updated is not None:
+        kwargs["update_fields"] = list(updated)
+
+
+def sync_saved_file_urls(instance, field_pairs, update_fields=None) -> None:
+    """
+    Persist S3/HTTP file URLs after super().save() so upload_to has finalized field_file.name.
+    """
+    if not instance.pk:
+        return
+    model_cls = type(instance)
+    to_update = {}
+    for file_field_name, url_field_name in field_pairs:
+        field_file = getattr(instance, file_field_name, None)
+        if not field_file:
+            continue
+        stored_url = getattr(instance, url_field_name, "") or ""
+        if update_fields is not None and file_field_name not in update_fields and url_field_name not in update_fields:
+            if not is_s3_url_stale_for_field(stored_url, field_file):
+                continue
+        try:
+            url = field_file.url
+            if url and url.startswith(("http://", "https://")) and url != stored_url:
+                setattr(instance, url_field_name, url)
+                to_update[url_field_name] = url
+        except Exception:
+            pass
+    if to_update:
+        model_cls.objects.filter(pk=instance.pk).update(**to_update)
 
 
 class PublicMediaS3Storage(S3Boto3Storage):

@@ -972,44 +972,55 @@ Share what you know. Learn what you want.{% endblock %} {% block content %}
   <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
     {% for course in latest_courses %}
     <article
-      class="group flex flex-col justify-between rounded-2xl border border-green-100 bg-white p-5 shadow-sm transition hover:-translate-y-1 hover:shadow-lg dark:border-green-900/60 dark:bg-card-dark"
+      class="group rounded-2xl border border-green-100 bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-lg dark:border-green-900/60 dark:bg-card-dark"
     >
-      <div>
-        <div
-          class="aspect-video w-full rounded-xl bg-green-100 flex items-center justify-center text-3xl overflow-hidden dark:bg-green-900/40"
-        >
-          {% if course.thumbnail %}
-          <img
-            src="{{ course.thumbnail.url }}"
-            alt="{{ course.title }}"
-            class="h-full w-full object-cover"
-          />
-          {% else %}
-          <i class="fa-solid fa-video text-2xl text-emerald-600/40"></i>
-          {% endif %}
-        </div>
-        <h3
-          class="mt-4 font-bold text-green-950 group-hover:text-green-700 dark:text-green-50 dark:group-hover:text-green-300 line-clamp-2 text-base"
-        >
-          {{ course.title }}
-        </h3>
-        <p
-          class="mt-1 text-xs text-green-900/60 dark:text-green-100/60 line-clamp-2"
-        >
-          {{ course.description }}
-        </p>
-      </div>
-
-      <div
-        class="mt-5 flex items-center justify-between border-t border-green-100/60 pt-4 text-xs dark:border-green-900/40"
+      <a
+        href="{% url 'courses:course_detail' course.id %}"
+        class="flex h-full flex-col justify-between p-5"
       >
-        <span class="text-green-900/60 dark:text-green-200/60">
-          {{ course.instructor.username }}
-        </span>
-        <span class="font-bold text-green-700 dark:text-green-400">
-          ৳ {{ course.price }}
-        </span>
-      </div>
+        <div>
+          <div
+            class="aspect-video w-full rounded-xl bg-green-100 flex items-center justify-center text-3xl overflow-hidden dark:bg-green-900/40"
+          >
+            {% if course.get_thumbnail_url %}
+            <img
+              src="{{ course.get_thumbnail_url }}"
+              alt="{{ course.title }}"
+              class="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+            />
+            {% elif course.thumbnail %}
+            <img
+              src="{{ course.thumbnail.url }}"
+              alt="{{ course.title }}"
+              class="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+            />
+            {% else %}
+            <i class="fa-solid fa-video text-2xl text-emerald-600/40"></i>
+            {% endif %}
+          </div>
+          <h3
+            class="mt-4 font-bold text-green-950 group-hover:text-green-700 dark:text-green-50 dark:group-hover:text-green-300 line-clamp-2 text-base"
+          >
+            {{ course.title }}
+          </h3>
+          <p
+            class="mt-1 text-xs text-green-900/60 dark:text-green-100/60 line-clamp-2"
+          >
+            {{ course.description }}
+          </p>
+        </div>
+
+        <div
+          class="mt-5 flex items-center justify-between border-t border-green-100/60 pt-4 text-xs dark:border-green-900/40"
+        >
+          <span class="text-green-900/60 dark:text-green-200/60">
+            {{ course.instructor.username }}
+          </span>
+          <span class="font-bold text-green-700 dark:text-green-400">
+            ৳ {{ course.price }}
+          </span>
+        </div>
+      </a>
     </article>
     {% endfor %}
   </div>

@@ -82,7 +82,7 @@
                             </span>
                         </div>
                         <p class="mt-1 text-xs text-gray-500">
-                            {{ c.get_category_display }} · ৳{{ c.price }} BDT · {{ c.lessons.count }} lessons ({{ c.total_duration_minutes }} min)
+                            {{ c.get_category_display }} · ৳{{ c.price }} BDT · {{ c.lessons.count }} lesson{{ c.lessons.count|pluralize }} ({{ c.total_duration_display }})
                         </p>
                     </div>
                 </div>

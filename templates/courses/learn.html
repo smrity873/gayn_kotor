@@ -28,17 +28,17 @@
         <div class="lg:col-span-2 space-y-4">
             <div class="relative overflow-hidden rounded-3xl bg-black shadow-2xl aspect-video flex items-center justify-center">
                 {% if active_lesson %}
-                    {% if active_lesson.video_file %}
+                    {% if active_lesson.video_file or active_lesson.video_file_url %}
                     <!-- Secure HTML5 player streaming via HTTP 206 Partial Content (PRD 7.9) -->
                     <!-- Note: controlsList="nodownload" is a Deterrent Only (honest disclosure as required by PRD 7.9) -->
-                    <video id="player" controls controlsList="nodownload" oncontextmenu="return false;"
+                    <video id="player" controls playsinline preload="metadata" controlsList="nodownload" oncontextmenu="return false;"
                         class="h-full w-full object-contain">
                         <source src="{% url 'courses:lesson_stream' active_lesson.id %}" type="video/mp4">
                         Your browser does not support the video tag.
                     </video>
                     {% elif active_lesson.video_url %}
                     <iframe class="h-full w-full"
-                        src="{{ active_lesson.video_url }}"
+                        src="{{ active_lesson.embed_video_url }}"
                         title="{{ active_lesson.title }}"
                         frameborder="0"
                         allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
@@ -69,7 +69,7 @@
                         </h1>
                     </div>
                     <span class="text-xs font-medium text-gray-500">
-                        {{ active_lesson.duration_minutes }} min
+                        {{ active_lesson.duration_display }}
                     </span>
                 </div>
                 <p class="mt-3 text-xs text-gray-500">
@@ -84,7 +84,7 @@
             <div class="rounded-3xl border border-fern/30 bg-card p-6 shadow-sm dark:border-fern-dark dark:bg-card-dark">
                 <div class="border-b border-fern/10 pb-3">
                     <h2 class="text-base font-bold text-gray-900 dark:text-white">Course Syllabus</h2>
-                    <p class="text-xs text-gray-500">{{ lessons|length }} Lessons · {{ course.total_duration_minutes }} min total</p>
+                    <p class="text-xs text-gray-500">{{ lessons|length }} Lesson{{ lessons|length|pluralize }} · {{ course.total_duration_display }} total</p>
                 </div>
 
                 <div class="mt-4 space-y-2 max-h-[600px] overflow-y-auto pr-1">
@@ -107,7 +107,7 @@
                             </span>
                             <span class="truncate max-w-[180px]">{{ l.title }}</span>
                         </div>
-                        <span class="text-[10px] opacity-80 whitespace-nowrap">{{ l.duration_minutes }}m</span>
+                        <span class="text-[10px] opacity-80 whitespace-nowrap">{{ l.duration_display }}</span>
                     </a>
                     {% empty %}
                     <p class="py-6 text-center text-xs text-gray-500">No lessons available.</p>
