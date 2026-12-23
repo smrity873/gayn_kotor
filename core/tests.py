@@ -723,13 +723,14 @@ class HomePageViewTests(TestCase):
     @override_settings(ENABLE_VIDEO_COURSES=True)
     def test_home_courses_gated_when_enabled(self):
         lec = make_lecturer()
-        Course.objects.create(
+        pub_course = Course.objects.create(
             instructor=lec,
             title="Published Python Course",
             description="Complete Python",
             category=Course.Category.NON_ACADEMIC,
             price=300.00,
             status=Course.Status.PUBLISHED,
+            thumbnail_url="https://example.com/python-thumb.png",
         )
         Course.objects.create(
             instructor=lec,
@@ -744,6 +745,8 @@ class HomePageViewTests(TestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, "Featured Video Courses")
         self.assertContains(resp, "Published Python Course")
+        self.assertContains(resp, reverse("courses:course_detail", args=[pub_course.id]))
+        self.assertContains(resp, "https://example.com/python-thumb.png")
         self.assertNotContains(resp, "Draft Hidden Course")
 
     @override_settings(ENABLE_VIDEO_COURSES=False)

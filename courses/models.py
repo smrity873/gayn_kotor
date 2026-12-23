@@ -1,17 +1,46 @@
 import os
 import uuid
 from decimal import Decimal
+from urllib.parse import parse_qs, urlparse
 from django.conf import settings
 from django.core.exceptions import PermissionDenied
 from django.core.validators import FileExtensionValidator
 from django.db import models
 from django.utils.translation import gettext_lazy as _
-from core.storage import private_storage
+from core.storage import (
+    prepare_cleared_url_fields,
+    private_storage,
+    resolve_stored_file_url,
+    sync_saved_file_urls,
+)
 
 
 def lesson_video_upload_to(instance, filename):
     ext = os.path.splitext(filename)[1].lower() or ".mp4"
     return f"lessons/{uuid.uuid4()}{ext}"
+
+
+def format_duration_display(total_seconds: int) -> str:
+    """Format duration in seconds into a human-readable label (never '0 min' for > 0s)."""
+    seconds = max(0, int(total_seconds or 0))
+    if seconds == 0:
+        return "0 min"
+    if seconds < 60:
+        return f"{seconds}s"
+    mins, rem = divmod(seconds, 60)
+    hours, mins = divmod(mins, 60)
+    if hours:
+        return f"{hours}h {mins}m" if mins else f"{hours}h"
+    if rem:
+        return f"{mins}m {rem}s"
+    return f"{mins} min"
+
+
+def _rounded_minutes(total_seconds: int) -> int:
+    seconds = max(0, int(total_seconds or 0))
+    if seconds == 0:
+        return 0
+    return max(1, round(seconds / 60))
 
 
 class PricingRule(models.Model):
@@ -99,62 +128,26 @@ class Course(models.Model):
         return self.status == self.Status.PUBLISHED
 
     def get_thumbnail_url(self):
-        # 1. Prefer database thumbnail_url
-        if self.thumbnail_url:
-            url = self.thumbnail_url
-            from core.storage import is_s3_url_expired
-            if is_s3_url_expired(url) and self.thumbnail:
-                try:
-                    fresh_url = self.thumbnail.url
-                    if fresh_url and fresh_url != url:
-                        self.thumbnail_url = fresh_url
-                        if self.pk:
-                            Course.objects.filter(pk=self.pk).update(thumbnail_url=fresh_url)
-                        return fresh_url
-                except Exception:
-                    pass
-            if "/media/" in url and self.thumbnail:
-                try:
-                    fresh_url = self.thumbnail.url
-                    if fresh_url and fresh_url.startswith("http"):
-                        self.thumbnail_url = fresh_url
-                        if self.pk:
-                            Course.objects.filter(pk=self.pk).update(thumbnail_url=fresh_url)
-                        return fresh_url
-                except Exception:
-                    pass
-            return url
-
-        if self.thumbnail:
-            try:
-                url = self.thumbnail.url
-                if url:
-                    if url.startswith("http") and self.pk:
-                        self.thumbnail_url = url
-                        Course.objects.filter(pk=self.pk).update(thumbnail_url=url)
-                    return url
-            except Exception:
-                pass
-        return ""
+        return resolve_stored_file_url(self, "thumbnail", "thumbnail_url")
 
     def save(self, *args, **kwargs):
-        if self.thumbnail:
-            try:
-                url = self.thumbnail.url
-                if url and (url.startswith("http://") or url.startswith("https://")):
-                    self.thumbnail_url = url
-            except Exception:
-                pass
-        elif not self.thumbnail and self.thumbnail_url:
-            self.thumbnail_url = ""
+        pairs = [("thumbnail", "thumbnail_url")]
+        prepare_cleared_url_fields(self, pairs, kwargs)
         super().save(*args, **kwargs)
+        sync_saved_file_urls(self, pairs, kwargs.get("update_fields"))
 
     @property
     def total_duration_minutes(self):
-        return round(self.total_duration_seconds / 60)
+        return _rounded_minutes(self.total_duration_seconds)
+
+    @property
+    def total_duration_display(self):
+        return format_duration_display(self.total_duration_seconds)
 
     @property
     def total_duration_hours(self):
+        if 0 < self.total_duration_seconds < 360:
+            return round(self.total_duration_seconds / 3600, 2)
         return round(self.total_duration_seconds / 3600, 1)
 
     def clean(self):
@@ -217,58 +210,54 @@ class Lesson(models.Model):
     def get_video_url(self):
         if self.video_url:
             return self.video_url
-        if self.video_file_url:
-            url = self.video_file_url
-            from core.storage import is_s3_url_expired
-            if is_s3_url_expired(url) and self.video_file:
-                try:
-                    fresh_url = self.video_file.url
-                    if fresh_url and fresh_url != url:
-                        self.video_file_url = fresh_url
-                        if self.pk:
-                            Lesson.objects.filter(pk=self.pk).update(video_file_url=fresh_url)
-                        return fresh_url
-                except Exception:
-                    pass
-            if "/media/" in url and self.video_file:
-                try:
-                    fresh_url = self.video_file.url
-                    if fresh_url and fresh_url.startswith("http"):
-                        self.video_file_url = fresh_url
-                        if self.pk:
-                            Lesson.objects.filter(pk=self.pk).update(video_file_url=fresh_url)
-                        return fresh_url
-                except Exception:
-                    pass
-            return url
+        return resolve_stored_file_url(self, "video_file", "video_file_url")
 
-        if self.video_file:
-            try:
-                url = self.video_file.url
-                if url:
-                    if url.startswith("http") and self.pk:
-                        self.video_file_url = url
-                        Lesson.objects.filter(pk=self.pk).update(video_file_url=url)
-                    return url
-            except Exception:
-                pass
-        return ""
+    @property
+    def embed_video_url(self):
+        """Return an embed-safe URL for external YouTube links or the raw video_url."""
+        url = (self.video_url or "").strip()
+        if not url:
+            return ""
+        parsed = urlparse(url)
+        host = parsed.netloc.lower()
+        if "youtu.be" in host:
+            vid = parsed.path.strip("/").split("/")[0]
+            if vid:
+                return f"https://www.youtube.com/embed/{vid}"
+        if "youtube.com" in host:
+            if parsed.path == "/watch":
+                vid = parse_qs(parsed.query).get("v", [None])[0]
+                if vid:
+                    return f"https://www.youtube.com/embed/{vid}"
+            if parsed.path.startswith("/shorts/"):
+                vid = parsed.path.split("/shorts/", 1)[1].split("/")[0]
+                if vid:
+                    return f"https://www.youtube.com/embed/{vid}"
+        return url
 
     def save(self, *args, **kwargs):
-        if self.video_file:
+        pairs = [("video_file", "video_file_url")]
+        prepare_cleared_url_fields(self, pairs, kwargs)
+        if not self.duration_seconds and self.video_file:
             try:
-                url = self.video_file.url
-                if url and (url.startswith("http://") or url.startswith("https://")):
-                    self.video_file_url = url
+                from .services import get_video_duration
+                detected = get_video_duration(self.video_file)
+                if detected:
+                    self.duration_seconds = detected
+                    if kwargs.get("update_fields") is not None:
+                        kwargs["update_fields"] = list(set(kwargs["update_fields"]) | {"duration_seconds"})
             except Exception:
                 pass
-        elif not self.video_file and self.video_file_url:
-            self.video_file_url = ""
         super().save(*args, **kwargs)
+        sync_saved_file_urls(self, pairs, kwargs.get("update_fields"))
 
     @property
     def duration_minutes(self):
-        return round(self.duration_seconds / 60)
+        return _rounded_minutes(self.duration_seconds)
+
+    @property
+    def duration_display(self):
+        return format_duration_display(self.duration_seconds)
 
 
 class CoursePurchase(models.Model):

@@ -16,6 +16,11 @@ class LessonInline(admin.TabularInline):
             return False
         return super().has_change_permission(request, obj)
 
+    def save_formset(self, request, form, formset, change):
+        super().save_formset(request, form, formset, change)
+        if formset.model is Lesson:
+            form.instance.update_duration()
+
     def has_add_permission(self, request, obj=None):
         if obj is not None and obj.status in (Course.Status.PUBLISHED, Course.Status.REJECTED):
             return False
@@ -39,6 +44,11 @@ class CourseAdmin(admin.ModelAdmin):
             return False
         return super().has_change_permission(request, obj)
 
+    def save_formset(self, request, form, formset, change):
+        super().save_formset(request, form, formset, change)
+        if formset.model is Lesson:
+            form.instance.update_duration()
+
 
 @admin.register(Lesson)
 class LessonAdmin(admin.ModelAdmin):
@@ -55,6 +65,15 @@ class LessonAdmin(admin.ModelAdmin):
         if obj is not None and obj.course.status in (Course.Status.PUBLISHED, Course.Status.REJECTED):
             return False
         return super().has_change_permission(request, obj)
+
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        obj.course.update_duration()
+
+    def delete_model(self, request, obj):
+        course = obj.course
+        super().delete_model(request, obj)
+        course.update_duration()
 
 
 @admin.register(PricingRule)

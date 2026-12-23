@@ -454,3 +454,146 @@ class CourseDeleteTests(TestCase):
         bal_after = get_balance(self.instructor)
         self.assertEqual(bal_after, bal_before - 20)
 
+
+class LessonS3UrlAndPlaybackTests(TestCase):
+    def setUp(self):
+        self.instructor = make_lecturer(username="s3_instructor")
+        self.course = Course.objects.create(
+            instructor=self.instructor,
+            title="S3 Video Course",
+            category=Course.Category.ACADEMIC,
+            price=Decimal("100.00"),
+            status=Course.Status.PUBLISHED,
+        )
+        self.client = Client()
+
+    def test_lesson_save_stores_final_s3_key_after_upload_to(self):
+        from unittest.mock import patch
+        from core.storage import PrivateFileSystemStorage
+
+        with patch.object(
+            PrivateFileSystemStorage,
+            "url",
+            side_effect=lambda name: (
+                f"https://example.storage.c-2.ap-southeast-1.aws.neon.tech/uploads/private_media/{name}"
+                "?X-Amz-Date=20990101T000000Z&X-Amz-Expires=604800&X-Amz-Signature=abc"
+            ),
+        ):
+            lesson = Lesson.objects.create(
+                course=self.course,
+                title="S3 Lesson 1",
+                order=1,
+                video_file=sample_mp4_file("1.mp4"),
+                duration_seconds=30,
+                is_free_preview=True,
+            )
+
+        self.assertTrue(lesson.video_file.name.startswith("lessons/"))
+        self.assertIn(lesson.video_file.name, lesson.video_file_url)
+        self.assertNotIn("/private_media/1.mp4", lesson.video_file_url)
+
+    def test_lesson_get_video_url_repairs_mismatched_s3_key_and_streams(self):
+        from unittest.mock import patch
+        from core.storage import PrivateFileSystemStorage
+
+        lesson = Lesson.objects.create(
+            course=self.course,
+            title="Broken S3 Key Lesson",
+            order=1,
+            video_file=sample_mp4_file("1.mp4"),
+            duration_seconds=30,
+            is_free_preview=True,
+        )
+        broken_url = (
+            "https://example.storage.c-2.ap-southeast-1.aws.neon.tech/uploads/private_media/1.mp4"
+            "?X-Amz-Date=20990101T000000Z&X-Amz-Expires=604800&X-Amz-Signature=old"
+        )
+        Lesson.objects.filter(pk=lesson.pk).update(video_file_url=broken_url)
+        lesson.refresh_from_db()
+
+        with patch.object(
+            PrivateFileSystemStorage,
+            "url",
+            side_effect=lambda name: (
+                f"https://example.storage.c-2.ap-southeast-1.aws.neon.tech/uploads/private_media/{name}"
+                "?X-Amz-Date=20990101T000000Z&X-Amz-Expires=604800&X-Amz-Signature=fixed"
+            ),
+        ):
+            repaired_url = lesson.get_video_url()
+            self.assertIn(lesson.video_file.name, repaired_url)
+            lesson.refresh_from_db()
+            self.assertEqual(lesson.video_file_url, repaired_url)
+
+            resp = self.client.get(reverse("courses:lesson_stream", args=[lesson.id]))
+            self.assertEqual(resp.status_code, 302)
+            self.assertEqual(resp["Location"], repaired_url)
+
+    def test_learn_page_renders_player_for_video_file_url_and_youtube_watch_url(self):
+        lesson_s3_only = Lesson.objects.create(
+            course=self.course,
+            title="DB URL Only Lesson",
+            order=1,
+            video_file_url="https://example.com/private_media/lessons/demo.mp4",
+            duration_seconds=30,
+        )
+        lesson_yt = Lesson.objects.create(
+            course=self.course,
+            title="YouTube Lesson",
+            order=2,
+            video_url="https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+            duration_seconds=30,
+        )
+
+        self.client.force_login(self.instructor)
+        resp_s3 = self.client.get(reverse("courses:course_learn", args=[self.course.id]) + f"?lesson={lesson_s3_only.id}")
+        self.assertEqual(resp_s3.status_code, 200)
+        self.assertContains(resp_s3, reverse("courses:lesson_stream", args=[lesson_s3_only.id]))
+        self.assertContains(resp_s3, "<video id=\"player\"")
+
+        resp_yt = self.client.get(reverse("courses:course_learn", args=[self.course.id]) + f"?lesson={lesson_yt.id}")
+        self.assertEqual(resp_yt.status_code, 200)
+        self.assertContains(resp_yt, "https://www.youtube.com/embed/dQw4w9WgXcQ")
+
+    def test_subminute_lesson_and_course_duration_not_zero_mins(self):
+        lesson = Lesson.objects.create(
+            course=self.course,
+            title="Short 24s Lesson",
+            order=1,
+            video_file=sample_mp4_file("short.mp4"),
+            duration_seconds=24,
+        )
+        self.course.update_duration()
+
+        self.assertEqual(lesson.duration_minutes, 1)
+        self.assertEqual(lesson.duration_display, "24s")
+        self.assertEqual(self.course.total_duration_minutes, 1)
+        self.assertEqual(self.course.total_duration_display, "24s")
+
+        self.client.force_login(self.instructor)
+        resp_detail = self.client.get(reverse("courses:course_detail", args=[self.course.id]))
+        self.assertContains(resp_detail, "24s total")
+        self.assertContains(resp_detail, "24s runtime")
+        self.assertNotContains(resp_detail, "0 min")
+
+        resp_learn = self.client.get(reverse("courses:course_learn", args=[self.course.id]))
+        self.assertContains(resp_learn, "24s")
+        self.assertNotContains(resp_learn, "0 min")
+
+        resp_list = self.client.get(reverse("courses:course_list"))
+        self.assertContains(resp_list, "24s (1 lesson)")
+        self.assertNotContains(resp_list, "0 min")
+
+    def test_lesson_save_autodetects_duration_from_mp4_when_zero(self):
+        from unittest.mock import patch
+
+        with patch("courses.services.get_video_duration", return_value=75):
+            lesson = Lesson.objects.create(
+                course=self.course,
+                title="Auto Duration Lesson",
+                order=1,
+                video_file=sample_mp4_file("auto.mp4"),
+            )
+        self.assertEqual(lesson.duration_seconds, 75)
+        self.assertEqual(lesson.duration_display, "1m 15s")
+        self.assertEqual(lesson.duration_minutes, 1)
+

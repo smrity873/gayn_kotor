@@ -355,7 +355,7 @@ def lesson_edit(request, pk):
     else:
         initial = {}
         if lesson.duration_seconds:
-            initial["duration_input"] = round(lesson.duration_seconds / 60)
+            initial["duration_input"] = lesson.duration_minutes
         form = LessonForm(instance=lesson, initial=initial)
 
     return render(

@@ -96,7 +96,7 @@
                         {{ course.get_category_display }}
                     </span>
                     <span class="absolute bottom-2 right-2 rounded-md bg-black/70 px-2 py-0.5 text-[10px] font-semibold text-white">
-                        {{ course.total_duration_minutes }} min ({{ course.lessons.count }} lessons)
+                        {{ course.total_duration_display }} ({{ course.lessons.count }} lesson{{ course.lessons.count|pluralize }})
                     </span>
                 </div>
 
