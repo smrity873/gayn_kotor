@@ -30,22 +30,14 @@ def signup(request):
                     grant_signup_bonus(user)
                     auth_login(request, user)
                     msg = _("Account created successfully! Welcome to Gayn Kotor! You received 30 welcome nuts.")
-                    if sent:
-                        msg += _(" An optional email verification link was sent to your inbox.")
                 else:
                     if sent:
                         msg = _("Account created successfully! We sent a verification link to your email.")
                     else:
                         msg = _("Account created! We attempted to send a verification email.")
-                if getattr(settings, "DEBUG", False) and verify_url:
-                    msg += f" [Dev Link: {verify_url}]"
                 messages.success(request, msg)
             else:
                 msg = _("Account created. A lecturer account must be approved by the admin before you can log in.")
-                if sent:
-                    msg += _(" An optional email verification link has also been sent.")
-                if getattr(settings, "DEBUG", False) and verify_url:
-                    msg += f" [Dev Link: {verify_url}]"
                 messages.info(request, msg)
             return redirect("core:home")
     else:

@@ -246,12 +246,14 @@ def build_lecturer_context(user):
     }
 
     if enable_courses:
+        from courses.services import reviewable_courses
         from payments.services import get_wallet_balance
         courses = list(
             Course.objects.filter(instructor=user).order_by("-created_at")[:5]
         )
         context["courses"] = courses
         context["wallet_balance"] = get_wallet_balance(user)
+        context["pending_course_reviews_count"] = reviewable_courses().count()
 
     return context
 
@@ -280,6 +282,10 @@ def build_admin_context(user):
         is_active=False,
         suspended_at__isnull=True,
     ).count()
+    pending_course_reviews_count = 0
+    if enable_courses:
+        from courses.services import reviewable_courses
+        pending_course_reviews_count = reviewable_courses().count()
 
     return {
         "admin_url": reverse("admin:index"),
@@ -293,6 +299,7 @@ def build_admin_context(user):
         "pending_ct_requests": pending_ct_requests,
         "pending_ct_requests_count": pending_ct_requests_count,
         "pending_lecturers_count": pending_lecturers_count,
+        "pending_course_reviews_count": pending_course_reviews_count,
     }
 
 

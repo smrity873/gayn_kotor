@@ -93,7 +93,7 @@ def prepare_cleared_url_fields(instance, field_pairs, kwargs) -> None:
     update_fields = kwargs.get("update_fields")
     updated = set(update_fields) if update_fields is not None else None
     for file_field_name, url_field_name in field_pairs:
-        if updated is not None and file_field_name not in updated and url_field_name not in updated:
+        if updated is not None and file_field_name not in updated:
             continue
         field_file = getattr(instance, file_field_name, None)
         stored_url = getattr(instance, url_field_name, "") or ""

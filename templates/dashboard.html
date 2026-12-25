@@ -578,13 +578,24 @@
             <h2 class="text-xl font-bold text-green-950 dark:text-green-50">
                 Lecturer Overview
             </h2>
-            <a href="{% url 'campus:role_requests' %}" class="inline-flex items-center gap-1.5 rounded-full bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-blue-700">
-                <i class="fa-solid fa-chalkboard-user"></i>
-                Request Class Teacher Role
-                {% if lecturer.pending_ct_requests %}
-                <span class="rounded-full bg-white/25 px-2 py-0.5 text-[10px]">{{ lecturer.pending_ct_requests|length }} pending</span>
+            <div class="flex flex-wrap items-center gap-2">
+                {% if ENABLE_VIDEO_COURSES %}
+                <a href="{% url 'courses:review_list' %}" class="inline-flex items-center gap-1.5 rounded-full border border-emerald-600 px-4 py-2 text-xs font-bold text-emerald-700 transition hover:bg-emerald-50 dark:border-emerald-400 dark:text-emerald-300 dark:hover:bg-emerald-950/30">
+                    <i class="fa-solid fa-film"></i>
+                    Review Courses
+                    {% if lecturer.pending_course_reviews_count %}
+                    <span class="rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] text-white">{{ lecturer.pending_course_reviews_count }}</span>
+                    {% endif %}
+                </a>
                 {% endif %}
-            </a>
+                <a href="{% url 'campus:role_requests' %}" class="inline-flex items-center gap-1.5 rounded-full bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-blue-700">
+                    <i class="fa-solid fa-chalkboard-user"></i>
+                    Request Class Teacher Role
+                    {% if lecturer.pending_ct_requests %}
+                    <span class="rounded-full bg-white/25 px-2 py-0.5 text-[10px]">{{ lecturer.pending_ct_requests|length }} pending</span>
+                    {% endif %}
+                </a>
+            </div>
         </div>
 
         <div class="grid gap-6 md:grid-cols-2">
@@ -689,6 +700,11 @@
                 </p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
+                {% if ENABLE_VIDEO_COURSES %}
+                <a href="{% url 'courses:review_list' %}" class="rounded-full border border-emerald-600 px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-emerald-700 transition hover:bg-emerald-50 dark:border-emerald-400 dark:text-emerald-300 dark:hover:bg-emerald-950/30">
+                    Review Courses ({{ admin.pending_course_reviews_count|default:0 }})
+                </a>
+                {% endif %}
                 <a href="{{ admin.manage_url }}" class="rounded-full border border-purple-600 px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-purple-700 transition hover:bg-purple-50 dark:border-purple-400 dark:text-purple-300 dark:hover:bg-purple-950/30">
                     Manage Roles & Requests ({% if admin.pending_ct_requests_count or admin.pending_lecturers_count %}{{ admin.pending_ct_requests_count|add:admin.pending_lecturers_count }}{% else %}0{% endif %})
                 </a>

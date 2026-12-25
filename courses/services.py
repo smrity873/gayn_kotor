@@ -4,22 +4,24 @@ import mutagen
 from mutagen.mp4 import MP4
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.db import transaction
+from django.db import models, transaction
+from django.db.models import Q
+from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 
 from accounts.models import User
 from campus.models import BatchMembership
-from notifications.services import notify
+from notifications.services import notify, notify_many
 from payments.models import PaymentOrder, WalletEntry
 from .models import Course, Lesson, PricingRule, CoursePurchase
 
 
 def can_sell(user) -> bool:
     """
-    PRD 7.4: User must have verified email, and be either a lecturer
-    or a student with an approved batch membership. Superusers can also sell.
+    Allow any active, email-verified (when required) student or lecturer,
+    plus admins, to upload and publish courses.
     """
-    if not user or not user.is_authenticated:
+    if not user or not user.is_authenticated or not user.is_active:
         return False
     if user.is_superuser or user.is_staff:
         return True
@@ -27,14 +29,121 @@ def can_sell(user) -> bool:
         getattr(user, "is_email_verified", False) or getattr(user, "is_verified", False)
     ):
         return False
-    if user.role == User.Role.LECTURER:
-        return True
-    if user.role == User.Role.STUDENT:
-        return BatchMembership.objects.filter(
-            user=user,
-            status=BatchMembership.Status.APPROVED,
-        ).exists()
-    return False
+    return user.role in (User.Role.LECTURER, User.Role.STUDENT)
+
+
+def is_course_reviewer(user) -> bool:
+    """Teachers (lecturers) and admins (is_superuser or is_staff) can review courses."""
+    if not user or not user.is_authenticated or not user.is_active:
+        return False
+    return bool(user.is_superuser or user.is_staff or user.role == User.Role.LECTURER)
+
+
+def reviewable_courses():
+    """Return courses awaiting review or drafts that already contain lessons."""
+    from django.db.models import Case, IntegerField, Value, When
+
+    return (
+        Course.objects.filter(
+            Q(status=Course.Status.PENDING)
+            | Q(status=Course.Status.DRAFT, lessons__isnull=False)
+        )
+        .select_related("instructor", "reviewed_by")
+        .prefetch_related("lessons")
+        .distinct()
+        .annotate(
+            review_priority=Case(
+                When(status=Course.Status.PENDING, then=Value(0)),
+                default=Value(1),
+                output_field=IntegerField(),
+            )
+        )
+        .order_by("review_priority", "-updated_at")
+    )
+
+
+@transaction.atomic
+def submit_course_for_review(course: Course) -> Course:
+    """Move a draft course into Pending Review and notify teachers and admins."""
+    if not course.lessons.exists():
+        raise ValidationError(_("Add at least one lesson before submitting your course for review."))
+
+    course.status = Course.Status.PENDING
+    course.rejection_reason = ""
+    course.save(update_fields=["status", "rejection_reason", "updated_at"])
+
+    reviewers = list(
+        User.objects.filter(is_active=True)
+        .filter(Q(is_superuser=True) | Q(is_staff=True) | Q(role=User.Role.LECTURER))
+        .exclude(pk=course.instructor_id)
+        .distinct()
+    )
+    if reviewers:
+        author = course.instructor.get_full_name() or course.instructor.username
+        notify_many(
+            reviewers,
+            f'Course pending review: "{course.title}" by {author}.',
+            reverse("courses:review_list"),
+        )
+    return course
+
+
+@transaction.atomic
+def approve_and_publish_course(course: Course, reviewer=None) -> int:
+    """Publish a course and award the publish reward nuts once. Returns nuts awarded."""
+    if not course.lessons.exists():
+        raise ValidationError(_("A course must have at least one lesson before publishing."))
+
+    course.status = Course.Status.PUBLISHED
+    course.rejection_reason = ""
+    if reviewer is not None:
+        course.reviewed_by = reviewer
+
+    reward_nuts = 0
+    if not course.reward_paid:
+        course.reward_paid = True
+        publish_reward = getattr(settings, "COURSE_PUBLISH_REWARD", 20)
+        from credits.models import CreditLedger
+        from credits.services import add_entry
+
+        add_entry(
+            course.instructor,
+            publish_reward,
+            CreditLedger.Reason.COURSE_PUBLISH,
+            f"Course published: {course.title}",
+            notify=(reviewer is None),
+        )
+        reward_nuts = publish_reward
+
+    course.save(update_fields=["status", "reviewed_by", "rejection_reason", "reward_paid", "updated_at"])
+
+    if reviewer is not None and reviewer.pk != course.instructor_id:
+        text = f'Your course "{course.title}" was approved and published!'
+        if reward_nuts > 0:
+            text += f" You earned {reward_nuts} nuts."
+        notify(course.instructor, text, reverse("courses:course_detail", args=[course.pk]))
+
+    return reward_nuts
+
+
+@transaction.atomic
+def reject_course(course: Course, reviewer, reason: str) -> Course:
+    """Reject a course under review with a mandatory reason and notify its instructor."""
+    clean_reason = (reason or "").strip()
+    if not clean_reason:
+        raise ValidationError(_("Please provide a reason for rejecting this course."))
+
+    course.status = Course.Status.REJECTED
+    course.reviewed_by = reviewer
+    course.rejection_reason = clean_reason
+    course.save(update_fields=["status", "reviewed_by", "rejection_reason", "updated_at"])
+
+    notify(
+        course.instructor,
+        f'Your course "{course.title}" was rejected. Reason: {clean_reason}',
+        reverse("courses:my_courses"),
+    )
+    return course
 
 
 def get_video_duration(file_obj) -> int:

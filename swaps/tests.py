@@ -382,3 +382,74 @@ class SkillPostEditDeleteTests(TestCase):
         self.assertEqual(res.status_code, 403)
         self.assertTrue(SkillPost.objects.filter(id=self.post.id).exists())
 
+
+class SwapAcceptDatetimeAndMeetLinkTests(TestCase):
+    def setUp(self):
+        self.teacher = make_student(username="swap_teacher", email="swap_teacher@test.com")
+        self.learner = make_student(username="swap_learner", email="swap_learner@test.com")
+        self.client = Client()
+        self.post = create_skill_post(
+            user=self.teacher,
+            kind=SkillPost.Kind.OFFER,
+            skill_name="Figma Prototyping",
+        )
+
+    def test_accept_handles_naive_datetime_local_and_google_meet_link(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        from swaps.models import SwapSession
+        from swaps.services import request_session
+
+        session = request_session(post=self.post, user=self.learner)
+        self.client.force_login(self.teacher)
+
+        detail_resp = self.client.get(reverse("swaps:session_detail", args=[session.id]))
+        self.assertEqual(detail_resp.status_code, 200)
+        self.assertContains(detail_resp, 'name="meeting_link"')
+        self.assertContains(detail_resp, "Create Google Meet")
+
+        naive_future_str = (timezone.localtime(timezone.now()) + timedelta(days=2)).strftime("%Y-%m-%dT%H:%M")
+        accept_resp = self.client.post(
+            reverse("swaps:session_accept", args=[session.id]),
+            {
+                "proposed_time": naive_future_str,
+                "meeting_link": "https://meet.google.com/abc-defg-hij",
+            },
+        )
+        self.assertRedirects(accept_resp, reverse("swaps:session_detail", args=[session.id]))
+
+        session.refresh_from_db()
+        self.assertEqual(session.status, SwapSession.Status.ACCEPTED)
+        self.assertTrue(timezone.is_aware(session.proposed_time))
+        self.assertEqual(session.meeting_link, "https://meet.google.com/abc-defg-hij")
+
+        # Also verify proposing a new naive datetime-local works cleanly
+        naive_reschedule_str = (timezone.localtime(timezone.now()) + timedelta(days=3)).strftime("%Y-%m-%dT%H:%M")
+        reschedule_resp = self.client.post(
+            reverse("swaps:session_propose_time", args=[session.id]),
+            {"proposed_time": naive_reschedule_str},
+        )
+        self.assertRedirects(reschedule_resp, reverse("swaps:session_detail", args=[session.id]))
+
+    def test_learner_can_resubmit_request_after_previous_request_declined(self):
+        from swaps.models import SwapSession
+        from swaps.services import decline_session, request_session
+
+        first_session = request_session(post=self.post, user=self.learner)
+        decline_session(first_session, self.teacher)
+
+        self.client.force_login(self.learner)
+        detail_resp = self.client.get(reverse("swaps:session_detail", args=[first_session.id]))
+        self.assertEqual(detail_resp.status_code, 200)
+        self.assertContains(detail_resp, "Request Session Again")
+
+        req_get = self.client.get(reverse("swaps:session_request", args=[self.post.id]))
+        self.assertEqual(req_get.status_code, 200)
+
+        req_post = self.client.post(reverse("swaps:session_request", args=[self.post.id]))
+        self.assertEqual(req_post.status_code, 302)
+        self.assertEqual(
+            SwapSession.objects.filter(post=self.post, learner=self.learner, status=SwapSession.Status.REQUESTED).count(),
+            1,
+        )
+

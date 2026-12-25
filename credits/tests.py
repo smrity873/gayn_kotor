@@ -107,6 +107,14 @@ class HollowSceneTemplateTests(TestCase):
         self.assertIn('hollow_last_seen', content)
         self.assertIn('balance-counter', content)
 
+    def test_hollow_page_uses_nuts_instead_of_coin_icons(self):
+        self.client.force_login(self.user)
+        add_entry(self.user, 50, CreditLedger.Reason.PURCHASE, "Top up")
+        res = self.client.get(reverse("credits:hollow"))
+        self.assertEqual(res.status_code, 200)
+        self.assertNotContains(res, "fa-coins")
+        self.assertContains(res, "nuts stored in hollow")
+
 
 class CreditLedgerPageTests(TestCase):
     def setUp(self):

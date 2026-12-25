@@ -7,22 +7,17 @@ class LessonInline(admin.TabularInline):
     extra = 1
 
     def has_delete_permission(self, request, obj=None):
-        if obj is not None and obj.status in (Course.Status.PUBLISHED, Course.Status.REJECTED):
+        if obj is not None and obj.status == Course.Status.REJECTED:
             return False
         return super().has_delete_permission(request, obj)
 
     def has_change_permission(self, request, obj=None):
-        if obj is not None and obj.status in (Course.Status.PUBLISHED, Course.Status.REJECTED):
+        if obj is not None and obj.status == Course.Status.REJECTED:
             return False
         return super().has_change_permission(request, obj)
 
-    def save_formset(self, request, form, formset, change):
-        super().save_formset(request, form, formset, change)
-        if formset.model is Lesson:
-            form.instance.update_duration()
-
     def has_add_permission(self, request, obj=None):
-        if obj is not None and obj.status in (Course.Status.PUBLISHED, Course.Status.REJECTED):
+        if obj is not None and obj.status == Course.Status.REJECTED:
             return False
         return super().has_add_permission(request, obj)
 
@@ -35,12 +30,12 @@ class CourseAdmin(admin.ModelAdmin):
     inlines = [LessonInline]
 
     def has_delete_permission(self, request, obj=None):
-        if obj is not None and obj.status == Course.Status.PUBLISHED:
+        if obj is not None and obj.status == Course.Status.REJECTED:
             return False
         return super().has_delete_permission(request, obj)
 
     def has_change_permission(self, request, obj=None):
-        if obj is not None and obj.status in (Course.Status.PUBLISHED, Course.Status.REJECTED):
+        if obj is not None and obj.status == Course.Status.REJECTED:
             return False
         return super().has_change_permission(request, obj)
 
@@ -57,12 +52,12 @@ class LessonAdmin(admin.ModelAdmin):
     search_fields = ("title", "course__title")
 
     def has_delete_permission(self, request, obj=None):
-        if obj is not None and obj.course.status in (Course.Status.PUBLISHED, Course.Status.REJECTED):
+        if obj is not None and obj.course.status == Course.Status.REJECTED:
             return False
         return super().has_delete_permission(request, obj)
 
     def has_change_permission(self, request, obj=None):
-        if obj is not None and obj.course.status in (Course.Status.PUBLISHED, Course.Status.REJECTED):
+        if obj is not None and obj.course.status == Course.Status.REJECTED:
             return False
         return super().has_change_permission(request, obj)
 

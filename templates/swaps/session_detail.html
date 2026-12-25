@@ -131,16 +131,35 @@
 
             {% if is_teacher %}
             <p class="mt-1 text-xs text-amber-900/80 dark:text-amber-200/80">
-                Accept this request and propose a meeting date and time:
+                Accept this request, propose a meeting date &amp; time, and optionally attach your Google Meet link:
             </p>
-            <form method="post" action="{% url 'swaps:session_accept' session.id %}" class="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center">
+            <form method="post" action="{% url 'swaps:session_accept' session.id %}" class="mt-4 space-y-3">
                 {% csrf_token %}
-                <input type="datetime-local" name="proposed_time" value="{{ session.proposed_time|date:'Y-m-d\TH:i' }}" required class="rounded-xl border border-amber-300 bg-white px-4 py-2 text-xs text-neutral-900 outline-none focus:border-amber-500 dark:border-amber-700 dark:bg-neutral-800 dark:text-neutral-50">
-                <div class="flex items-center gap-2">
+                <div class="grid gap-3 sm:grid-cols-2">
+                    <div>
+                        <label for="accept-proposed-time" class="mb-1 block text-[11px] font-semibold text-amber-900 dark:text-amber-200">
+                            Meeting Date &amp; Time *
+                        </label>
+                        <input id="accept-proposed-time" type="datetime-local" name="proposed_time" value="{{ session.proposed_time|date:'Y-m-d\TH:i' }}" required class="w-full rounded-xl border border-amber-300 bg-white px-4 py-2 text-xs text-neutral-900 outline-none focus:border-amber-500 dark:border-amber-700 dark:bg-neutral-800 dark:text-neutral-50">
+                    </div>
+                    <div>
+                        <div class="mb-1 flex items-center justify-between gap-2">
+                            <label for="accept-meeting-link" class="text-[11px] font-semibold text-amber-900 dark:text-amber-200">
+                                Google Meet Link (optional)
+                            </label>
+                            <a href="https://meet.google.com/new" target="_blank" rel="noopener noreferrer"
+                               class="text-[11px] font-semibold text-blue-700 hover:underline dark:text-blue-300">
+                                Create Google Meet &#8599;
+                            </a>
+                        </div>
+                        <input id="accept-meeting-link" type="url" name="meeting_link" value="{{ session.meeting_link }}" placeholder="https://meet.google.com/xxx-xxxx-xxx" class="w-full rounded-xl border border-amber-300 bg-white px-4 py-2 text-xs text-neutral-900 outline-none focus:border-amber-500 dark:border-amber-700 dark:bg-neutral-800 dark:text-neutral-50">
+                    </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
                     <button type="submit" class="rounded-full bg-emerald-600 px-5 py-2 text-xs font-bold uppercase tracking-wider text-white shadow-sm hover:bg-emerald-700">
-                        Accept & Propose Time
+                        Accept &amp; Propose Time
                     </button>
-                    <button type="submit" formaction="{% url 'swaps:session_decline' session.id %}" formmethod="post" class="rounded-full border border-red-300 px-4 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 dark:border-red-800 dark:text-red-400">
+                    <button type="submit" formaction="{% url 'swaps:session_decline' session.id %}" formmethod="post" formnovalidate class="rounded-full border border-red-300 px-4 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 dark:border-red-800 dark:text-red-400">
                         Decline
                     </button>
                 </div>
@@ -267,7 +286,30 @@
         </div>
         {% endif %}
 
-        <!-- 4. COMPLETED / RATING State (PRD 5.2 & 5.8) -->
+        <!-- 4. DECLINED State -->
+        {% if session.status == 'declined' %}
+        <div class="mt-6 rounded-2xl border border-red-200/70 bg-red-50/40 p-5 dark:border-red-900/50 dark:bg-red-950/20">
+            <h2 class="text-sm font-bold text-red-950 dark:text-red-100">Request Declined</h2>
+            {% if is_learner %}
+            <p class="mt-1 text-xs text-red-900/80 dark:text-red-200/80">
+                Your previous request was declined. You can submit a new skill swap request whenever you are ready.
+            </p>
+            {% if session.post and session.post.is_active %}
+            <div class="mt-4">
+                <a href="{% url 'swaps:session_request' session.post.id %}" class="inline-flex items-center gap-1.5 rounded-full bg-green-600 px-5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-green-700">
+                    Request Session Again &rarr;
+                </a>
+            </div>
+            {% endif %}
+            {% else %}
+            <p class="mt-1 text-xs text-red-900/80 dark:text-red-200/80">
+                You declined this request. The learner may submit a new request later.
+            </p>
+            {% endif %}
+        </div>
+        {% endif %}
+
+        <!-- 5. COMPLETED / RATING State (PRD 5.2 & 5.8) -->
         {% if session.status in 'completed,no_show' %}
         <div class="mt-6 rounded-2xl border border-green-200 bg-green-50/30 p-5 dark:border-green-900/50 dark:bg-green-950/20">
             <h2 class="text-sm font-bold text-green-950 dark:text-green-50">Session Rating & Feedback</h2>
