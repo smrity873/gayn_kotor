@@ -302,7 +302,7 @@
                 Your Balance
             </p>
             <p class="mt-2 text-6xl font-extrabold text-amber-300 drop-shadow flex items-center justify-center gap-3">
-                <i class="fa-solid fa-coins text-5xl"></i> <span id="balance-counter-desktop" data-balance="{{ balance|default:0 }}">0</span>
+                <svg class="h-11 w-11 text-amber-300 drop-shadow" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 21c-3.6-1.8-5.5-4.6-5.5-8h11c0 3.4-1.9 6.2-5.5 8Z"/><path stroke-linecap="round" stroke-linejoin="round" d="M5.5 12.5c0-3 2.7-5 6.5-5s6.5 2 6.5 5Z"/><path stroke-linecap="round" d="M12 7.5V4"/></svg> <span id="balance-counter-desktop" data-balance="{{ balance|default:0 }}">0</span>
             </p>
             <p class="mt-2 text-sm text-emerald-100 font-medium">
                 nuts stored in hollow
@@ -347,7 +347,7 @@
             Your Balance
         </p>
         <p class="mt-2 text-5xl font-extrabold text-amber-300 drop-shadow flex items-center justify-center gap-2">
-            <i class="fa-solid fa-coins text-4xl"></i> <span id="balance-counter-mobile" data-balance="{{ balance|default:0 }}">0</span>
+            <svg class="h-9 w-9 text-amber-300 drop-shadow" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 21c-3.6-1.8-5.5-4.6-5.5-8h11c0 3.4-1.9 6.2-5.5 8Z"/><path stroke-linecap="round" stroke-linejoin="round" d="M5.5 12.5c0-3 2.7-5 6.5-5s6.5 2 6.5 5Z"/><path stroke-linecap="round" d="M12 7.5V4"/></svg> <span id="balance-counter-mobile" data-balance="{{ balance|default:0 }}">0</span>
         </p>
         <p class="mt-1 text-sm text-emerald-100">
             nuts stored in your hollow
@@ -398,11 +398,11 @@
 
             {% if e.amount > 0 %}
             <span class="shrink-0 font-bold text-green-600 dark:text-green-400 flex items-center gap-1">
-                +{{ e.amount }} <i class="fa-solid fa-coins text-amber-500 text-xs"></i>
+                +{{ e.amount }} <svg class="h-3.5 w-3.5 text-amber-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 21c-3.6-1.8-5.5-4.6-5.5-8h11c0 3.4-1.9 6.2-5.5 8Z"/><path stroke-linecap="round" stroke-linejoin="round" d="M5.5 12.5c0-3 2.7-5 6.5-5s6.5 2 6.5 5Z"/><path stroke-linecap="round" d="M12 7.5V4"/></svg>
             </span>
             {% else %}
             <span class="shrink-0 font-bold text-red-500 dark:text-red-400 flex items-center gap-1">
-                {{ e.amount }} <i class="fa-solid fa-coins text-amber-500 text-xs"></i>
+                {{ e.amount }} <svg class="h-3.5 w-3.5 text-amber-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 21c-3.6-1.8-5.5-4.6-5.5-8h11c0 3.4-1.9 6.2-5.5 8Z"/><path stroke-linecap="round" stroke-linejoin="round" d="M5.5 12.5c0-3 2.7-5 6.5-5s6.5 2 6.5 5Z"/><path stroke-linecap="round" d="M12 7.5V4"/></svg>
             </span>
             {% endif %}
         </div>

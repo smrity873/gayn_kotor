@@ -13,33 +13,65 @@
     </div>
 
     <!-- Status & Publish Action Banner -->
-    <div class="mt-6 flex flex-col gap-4 rounded-3xl border border-fern/30 bg-card p-6 shadow-sm sm:flex-row sm:items-center sm:justify-between dark:border-fern-dark dark:bg-card-dark">
-        <div>
-            <div class="flex items-center gap-2">
-                <span class="text-xs font-semibold uppercase text-gray-500">Status:</span>
-                <span class="rounded-full px-3 py-0.5 text-xs font-bold uppercase
-                    {% if course.status == 'published' %}bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200
-                    {% else %}bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200{% endif %}">
-                    {{ course.get_status_display }}
-                </span>
+    <div class="mt-6 rounded-3xl border border-fern/30 bg-card p-6 shadow-sm dark:border-fern-dark dark:bg-card-dark">
+        <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+                <div class="flex items-center gap-2">
+                    <span class="text-xs font-semibold uppercase text-gray-500">Status:</span>
+                    <span class="rounded-full px-3 py-0.5 text-xs font-bold uppercase
+                        {% if course.status == 'published' %}bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200
+                        {% elif course.status == 'pending' %}bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-200
+                        {% elif course.status == 'rejected' %}bg-rose-100 text-rose-800 dark:bg-rose-900/50 dark:text-rose-200
+                        {% else %}bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200{% endif %}">
+                        {{ course.get_status_display }}
+                    </span>
+                </div>
+                <p class="mt-1 text-xs text-gray-500">
+                    Total Duration: <strong>{{ course.total_duration_display }}</strong> ({{ course.total_duration_hours }} hrs) · Current Price: <strong>৳{{ course.price }}</strong> · Allowed Price Range: <strong>৳{{ min_price }} - ৳{{ max_price }} BDT</strong>
+                </p>
             </div>
-            <p class="mt-1 text-xs text-gray-500">
-                Total Duration: <strong>{{ course.total_duration_display }}</strong> ({{ course.total_duration_hours }} hrs) · Allowed Price Range: <strong>৳{{ min_price }} - ৳{{ max_price }} BDT</strong>
-            </p>
+
+            <div class="flex flex-wrap items-center gap-2">
+                {% if course.status == 'draft' %}
+                <form method="post" action="{% url 'courses:course_publish_toggle' course.id %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="publish">
+                    <button type="submit" class="rounded-2xl bg-emerald-600 px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-white shadow-md hover:bg-emerald-700 transition">
+                        Publish Course Now
+                    </button>
+                </form>
+                <form method="post" action="{% url 'courses:course_publish_toggle' course.id %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="submit_review">
+                    <button type="submit" class="rounded-2xl border border-blue-500 px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-blue-700 hover:bg-blue-50 dark:border-blue-400 dark:text-blue-300 dark:hover:bg-blue-950/30 transition">
+                        Submit for Review
+                    </button>
+                </form>
+                {% elif course.status == 'pending' or course.status == 'published' %}
+                <form method="post" action="{% url 'courses:course_publish_toggle' course.id %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="revert_draft">
+                    <button type="submit" class="rounded-2xl bg-amber-600 px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-white shadow-md hover:bg-amber-700 transition">
+                        Revert to Draft
+                    </button>
+                </form>
+                {% endif %}
+            </div>
         </div>
 
-        <form method="post" action="{% url 'courses:course_publish_toggle' course.id %}">
-            {% csrf_token %}
-            {% if course.status == 'draft' %}
-            <button type="submit" class="rounded-2xl bg-emerald-600 px-6 py-2.5 text-xs font-bold uppercase tracking-wider text-white shadow-md hover:bg-emerald-700 transition">
-                Publish Course Now
-            </button>
-            {% else %}
-            <button type="submit" class="rounded-2xl bg-amber-600 px-6 py-2.5 text-xs font-bold uppercase tracking-wider text-white shadow-md hover:bg-amber-700 transition">
-                Revert to Draft
-            </button>
-            {% endif %}
-        </form>
+        {% if course.status == 'draft' and lessons|length == 0 %}
+        <div class="mt-4 rounded-2xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-xs text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/30 dark:text-amber-200">
+            <strong>Next step:</strong> Upload or link at least one lesson below before publishing or submitting for review.
+        </div>
+        {% elif course.status == 'draft' and price_out_of_range %}
+        <div class="mt-4 rounded-2xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-xs text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/30 dark:text-amber-200">
+            <strong>Price check before direct publish:</strong> Your course price (<strong>৳{{ course.price }} BDT</strong>) is outside the allowed range (<strong>৳{{ min_price }} – ৳{{ max_price }} BDT</strong>) for {{ course.total_duration_display }}. Update the price in <em>Edit Course Details</em> below to publish right away, or click <strong>Submit for Review</strong> for Teacher/Admin approval.
+        </div>
+        {% elif course.status == 'pending' %}
+        <div class="mt-4 rounded-2xl border border-blue-200 bg-blue-50/70 px-4 py-3 text-xs text-blue-900 dark:border-blue-800/60 dark:bg-blue-950/30 dark:text-blue-200">
+            <strong>Pending Review:</strong> Your course has been submitted and is waiting for a Teacher or Admin to review and publish it.
+        </div>
+        {% endif %}
     </div>
 
     <!-- Lessons Management Section -->
@@ -126,6 +158,14 @@
                 <label class="mb-1 block text-xs font-bold uppercase tracking-wider text-gray-700 dark:text-gray-300">
                     {{ field.label }}
                 </label>
+                {% if field.name == 'thumbnail' and course.get_thumbnail_url %}
+                <div class="mb-2 flex items-center gap-3">
+                    <img src="{{ course.get_thumbnail_url }}" alt="{{ course.title }}" class="h-20 w-36 rounded-xl object-cover border border-fern/20">
+                    <span class="text-xs text-gray-500">
+                        {% if course.thumbnail or course.thumbnail_url %}Current uploaded thumbnail. Upload a new file to replace it.{% else %}Using lesson YouTube thumbnail as fallback. Upload an image to set a custom cover.{% endif %}
+                    </span>
+                </div>
+                {% endif %}
                 {{ field }}
 
                 {% if field.help_text %}

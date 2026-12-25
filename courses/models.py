@@ -36,6 +36,25 @@ def format_duration_display(total_seconds: int) -> str:
     return f"{mins} min"
 
 
+def extract_youtube_video_id(url: str) -> str:
+    """Extract the YouTube video ID from watch, short, embed, or shorts URLs."""
+    raw = (url or "").strip()
+    if not raw:
+        return ""
+    parsed = urlparse(raw)
+    host = parsed.netloc.lower()
+    if "youtu.be" in host:
+        return parsed.path.strip("/").split("/")[0]
+    if "youtube.com" in host:
+        if parsed.path == "/watch":
+            return parse_qs(parsed.query).get("v", [""])[0]
+        if parsed.path.startswith("/embed/"):
+            return parsed.path.split("/embed/", 1)[1].split("/")[0]
+        if parsed.path.startswith("/shorts/"):
+            return parsed.path.split("/shorts/", 1)[1].split("/")[0]
+    return ""
+
+
 def _rounded_minutes(total_seconds: int) -> int:
     seconds = max(0, int(total_seconds or 0))
     if seconds == 0:
@@ -62,6 +81,7 @@ class Course(models.Model):
 
     class Status(models.TextChoices):
         DRAFT = "draft", _("Draft")
+        PENDING = "pending", _("Pending Review")
         PUBLISHED = "published", _("Published")
         REJECTED = "rejected", _("Rejected")
 
@@ -98,6 +118,14 @@ class Course(models.Model):
         choices=Status.choices,
         default=Status.DRAFT,
     )
+    reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="reviewed_courses",
+    )
+    rejection_reason = models.TextField(blank=True, default="")
     reward_paid = models.BooleanField(default=False)
     total_duration_seconds = models.PositiveIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -128,7 +156,15 @@ class Course(models.Model):
         return self.status == self.Status.PUBLISHED
 
     def get_thumbnail_url(self):
-        return resolve_stored_file_url(self, "thumbnail", "thumbnail_url")
+        url = resolve_stored_file_url(self, "thumbnail", "thumbnail_url")
+        if url:
+            return url
+        if self.pk:
+            for lesson in self.lessons.all():
+                vid = extract_youtube_video_id(lesson.video_url)
+                if vid:
+                    return f"https://img.youtube.com/vi/{vid}/hqdefault.jpg"
+        return ""
 
     def save(self, *args, **kwargs):
         pairs = [("thumbnail", "thumbnail_url")]
@@ -218,21 +254,9 @@ class Lesson(models.Model):
         url = (self.video_url or "").strip()
         if not url:
             return ""
-        parsed = urlparse(url)
-        host = parsed.netloc.lower()
-        if "youtu.be" in host:
-            vid = parsed.path.strip("/").split("/")[0]
-            if vid:
-                return f"https://www.youtube.com/embed/{vid}"
-        if "youtube.com" in host:
-            if parsed.path == "/watch":
-                vid = parse_qs(parsed.query).get("v", [None])[0]
-                if vid:
-                    return f"https://www.youtube.com/embed/{vid}"
-            if parsed.path.startswith("/shorts/"):
-                vid = parsed.path.split("/shorts/", 1)[1].split("/")[0]
-                if vid:
-                    return f"https://www.youtube.com/embed/{vid}"
+        vid = extract_youtube_video_id(url)
+        if vid:
+            return f"https://www.youtube.com/embed/{vid}"
         return url
 
     def save(self, *args, **kwargs):

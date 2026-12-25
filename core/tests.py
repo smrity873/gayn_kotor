@@ -821,6 +821,14 @@ class NavigationAndPolishTests(TestCase):
             self.assertContains(resp_404, "404 Not Found", status_code=404)
             self.assertContains(resp_404, "This nut fell off the tree", status_code=404)
 
+    def test_top_navbar_links_keep_single_line_wrapping(self):
+        self.client.force_login(self.student)
+        resp = self.client.get(reverse("core:home"))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, 'whitespace-nowrap rounded-full')
+        self.assertContains(resp, "Skill Swap")
+        self.assertContains(resp, "Role Requests")
+
 
 
 class ContentImmutabilityPolicyTests(TestCase):
@@ -879,9 +887,8 @@ class ContentImmutabilityPolicyTests(TestCase):
         })
         self.assertEqual(resp.status_code, 403)
 
-    def test_published_course_cannot_be_updated_unpublished_or_deleted(self):
+    def test_published_course_can_be_managed_and_edited(self):
         from decimal import Decimal
-        from django.core.exceptions import PermissionDenied
         from courses.models import Course, Lesson
 
         course = Course.objects.create(
@@ -891,6 +898,7 @@ class ContentImmutabilityPolicyTests(TestCase):
             category=Course.Category.ACADEMIC,
             price=Decimal("100.00"),
             status=Course.Status.PUBLISHED,
+            total_duration_seconds=3600,
         )
         lesson = Lesson.objects.create(
             course=course,
@@ -899,36 +907,54 @@ class ContentImmutabilityPolicyTests(TestCase):
             duration_seconds=3600,
         )
 
-        # 1. Course edit view blocked
+        # 1. Course edit view allowed
         self.client.force_login(self.teacher)
+        resp_get = self.client.get(reverse("courses:course_edit", args=[course.id]))
+        self.assertEqual(resp_get.status_code, 200)
         resp = self.client.post(reverse("courses:course_edit", args=[course.id]), {
-            "title": "Hacked Title",
-            "description": "Changed",
+            "title": "Updated Python Course",
+            "description": "Updated deep dive",
             "category": Course.Category.ACADEMIC,
             "price": "100.00",
+            "status": Course.Status.PUBLISHED,
         })
-        self.assertRedirects(resp, reverse("courses:course_detail", args=[course.id]))
+        self.assertRedirects(resp, reverse("courses:course_edit", args=[course.id]))
         course.refresh_from_db()
-        self.assertEqual(course.title, "Published Python Course")
+        self.assertEqual(course.title, "Updated Python Course")
 
-        # 2. Course unpublish toggle blocked
-        resp_toggle = self.client.post(reverse("courses:course_publish_toggle", args=[course.id]))
-        self.assertRedirects(resp_toggle, reverse("courses:course_detail", args=[course.id]))
-        course.refresh_from_db()
-        self.assertEqual(course.status, Course.Status.PUBLISHED)
-
-        # 3. Adding lesson to published course blocked
+        # 2. Adding a lesson to a published course allowed
         resp_add = self.client.post(reverse("courses:lesson_create", args=[course.id]), {
             "title": "New Lesson",
             "order": 2,
             "video_url": "https://youtube.com/watch?v=123",
             "duration_input": 10,
         })
-        self.assertEqual(resp_add.status_code, 403)
+        self.assertRedirects(resp_add, reverse("courses:course_edit", args=[course.id]))
+        self.assertTrue(Lesson.objects.filter(course=course, title="New Lesson").exists())
 
-        # 4. Deleting lesson view blocked
+        # 3. Editing and deleting lessons on a published course allowed
+        resp_edit_lesson = self.client.post(reverse("courses:lesson_edit", args=[lesson.id]), {
+            "title": "Intro Updated",
+            "order": 1,
+            "video_url": "https://youtube.com/watch?v=456",
+            "duration_input": 60,
+        })
+        self.assertRedirects(resp_edit_lesson, reverse("courses:course_edit", args=[course.id]))
+        lesson.refresh_from_db()
+        self.assertEqual(lesson.title, "Intro Updated")
+
         resp_del_lesson = self.client.post(reverse("courses:lesson_delete", args=[lesson.id]))
-        self.assertEqual(resp_del_lesson.status_code, 403)
+        self.assertRedirects(resp_del_lesson, reverse("courses:course_edit", args=[course.id]))
+        self.assertFalse(Lesson.objects.filter(id=lesson.id).exists())
+
+        # 4. Reverting published course to draft allowed
+        resp_toggle = self.client.post(
+            reverse("courses:course_publish_toggle", args=[course.id]),
+            {"action": "revert_draft"},
+        )
+        self.assertRedirects(resp_toggle, reverse("courses:course_edit", args=[course.id]))
+        course.refresh_from_db()
+        self.assertEqual(course.status, Course.Status.DRAFT)
 
         # 5. Course deletion is supported per User Request 6 & 8
         course_id = course.id
@@ -989,7 +1015,7 @@ class ContentImmutabilityPolicyTests(TestCase):
         post.delete()
         self.assertFalse(SkillPost.objects.filter(id=post_id).exists())
 
-    def test_rejected_swap_session_cannot_be_resubmitted(self):
+    def test_declined_swap_session_can_be_resubmitted(self):
         from swaps.models import SkillPost, SwapSession
 
         other_student = make_student(self.batch, username="peer_student")
@@ -1008,7 +1034,11 @@ class ContentImmutabilityPolicyTests(TestCase):
             status=SwapSession.Status.DECLINED,
         )
 
-        # Attempt to request session again
+        # Learner can resubmit request on the same post
         self.client.force_login(other_student)
         resp = self.client.post(reverse("swaps:session_request", args=[post.id]))
-        self.assertRedirects(resp, reverse("swaps:list"))
+        new_session = SwapSession.objects.filter(
+            post=post, learner=other_student, status=SwapSession.Status.REQUESTED
+        ).first()
+        self.assertIsNotNone(new_session)
+        self.assertRedirects(resp, reverse("swaps:session_detail", args=[new_session.id]))

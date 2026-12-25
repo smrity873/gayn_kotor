@@ -77,6 +77,13 @@ def validate_meeting_link(url):
         raise ValidationError(_(f"'{hostname}' is not an allowed meeting domain."))
 
 
+def normalize_aware_datetime(dt):
+    """Ensure datetimes (such as parsed datetime-local values) are timezone-aware."""
+    if dt is not None and timezone.is_naive(dt):
+        return timezone.make_aware(dt, timezone.get_current_timezone())
+    return dt
+
+
 @transaction.atomic
 def create_skill_post(user, kind, skill_name, description=""):
     """Creates a new SkillPost."""
@@ -115,6 +122,8 @@ def request_session(post, user, proposed_time=None):
         teacher = user
         learner = post.user
 
+    proposed_time = normalize_aware_datetime(proposed_time)
+
     # One open request per learner per post
     open_statuses = [
         SwapSession.Status.REQUESTED,
@@ -144,8 +153,8 @@ def request_session(post, user, proposed_time=None):
 
 
 @transaction.atomic
-def accept_and_propose_time(session, user, proposed_time):
-    """Teacher accepts session and proposes a meeting time."""
+def accept_and_propose_time(session, user, proposed_time, meeting_link=""):
+    """Teacher accepts session, proposes a meeting time, and optionally attaches a meeting link."""
     session = SwapSession.objects.select_for_update().get(pk=session.pk)
 
     if session.teacher_id != user.id:
@@ -154,12 +163,21 @@ def accept_and_propose_time(session, user, proposed_time):
     if session.status != SwapSession.Status.REQUESTED:
         raise ValidationError(_(f"Cannot accept session in status '{session.status}'."))
 
+    proposed_time = normalize_aware_datetime(proposed_time)
     if not proposed_time or proposed_time <= timezone.now():
         raise ValidationError(_("Proposed time must be in the future."))
 
+    clean_link = (meeting_link or "").strip()
+    if clean_link:
+        validate_meeting_link(clean_link)
+        session.meeting_link = clean_link
+
     session.proposed_time = proposed_time
     session.status = SwapSession.Status.ACCEPTED
-    session.save(update_fields=["proposed_time", "status", "updated_at"])
+    update_fields = ["proposed_time", "status", "updated_at"]
+    if clean_link:
+        update_fields.append("meeting_link")
+    session.save(update_fields=update_fields)
 
     # Notify learner
     teacher_name = session.teacher.get_full_name() or session.teacher.username
@@ -205,6 +223,7 @@ def propose_new_time(session, user, proposed_time):
     if session.status != SwapSession.Status.ACCEPTED:
         raise ValidationError(_("Can only propose new time while session is in accepted status."))
 
+    proposed_time = normalize_aware_datetime(proposed_time)
     if not proposed_time or proposed_time <= timezone.now():
         raise ValidationError(_("Proposed time must be in the future."))
 

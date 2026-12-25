@@ -30,6 +30,7 @@ from .services import (
     create_skill_post,
     decline_session,
     evaluate_session_outcomes,
+    normalize_aware_datetime,
     propose_new_time,
     rate_session,
     report_outcome,
@@ -209,17 +210,9 @@ def session_request(request, post_id):
     """Requests a skill swap session with the post owner."""
     post = get_object_or_404(SkillPost, pk=post_id, is_active=True)
 
-    # Cannot resubmit if previously rejected/declined
-    if SwapSession.objects.filter(
-        post=post,
-        status=SwapSession.Status.DECLINED
-    ).filter(Q(learner=request.user) | Q(teacher=request.user)).exists():
-        messages.error(request, _("This skill swap request was previously rejected/declined and cannot be resubmitted."))
-        return redirect("swaps:list")
-
     if request.method == "POST":
         proposed_time_raw = request.POST.get("proposed_time")
-        proposed_time = parse_datetime(proposed_time_raw) if proposed_time_raw else None
+        proposed_time = normalize_aware_datetime(parse_datetime(proposed_time_raw)) if proposed_time_raw else None
 
         try:
             session = request_session(post=post, user=request.user, proposed_time=proposed_time)
@@ -312,10 +305,11 @@ def session_accept(request, pk):
 
     session = get_object_or_404(SwapSession, pk=pk)
     time_str = request.POST.get("proposed_time")
-    proposed_time = parse_datetime(time_str) if time_str else None
+    proposed_time = normalize_aware_datetime(parse_datetime(time_str)) if time_str else None
+    meeting_link = request.POST.get("meeting_link", "").strip()
 
     try:
-        accept_and_propose_time(session, request.user, proposed_time)
+        accept_and_propose_time(session, request.user, proposed_time, meeting_link=meeting_link)
         messages.success(request, _("Session accepted and meeting time proposed!"))
     except PermissionDenied:
         raise
@@ -353,7 +347,7 @@ def session_propose_time(request, pk):
 
     session = get_object_or_404(SwapSession, pk=pk)
     time_str = request.POST.get("proposed_time")
-    proposed_time = parse_datetime(time_str) if time_str else None
+    proposed_time = normalize_aware_datetime(parse_datetime(time_str)) if time_str else None
 
     try:
         propose_new_time(session, request.user, proposed_time)

@@ -55,6 +55,13 @@ class CourseForm(forms.ModelForm):
             ),
         }
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if "status" in self.fields:
+            self.fields["status"].choices = [
+                c for c in Course.Status.choices if c[0] != Course.Status.REJECTED
+            ]
+
     def clean(self):
         cleaned_data = super().clean()
         price = cleaned_data.get("price")
@@ -65,24 +72,30 @@ class CourseForm(forms.ModelForm):
             duration = self.instance.total_duration_seconds if self.instance.pk else 0
             min_price, max_price = get_allowed_price_range(category, duration)
 
-            if price < min_price or price > max_price:
-                self.add_error(
-                    "price",
-                    _(
-                        "Price %(price)s BDT is outside the allowed range of %(min)s - %(max)s BDT for %(category)s (%(dur)d min)."
+            # Enforce strict price bounds on publishing (and initial creation before lessons),
+            # while allowing existing drafts/pending courses to save edits cleanly before adjusting price.
+            if status == Course.Status.PUBLISHED or not self.instance.pk:
+                if price < min_price or price > max_price:
+                    self.add_error(
+                        "price",
+                        _(
+                            "Price %(price)s BDT is outside the allowed range of %(min)s - %(max)s BDT for %(category)s (%(dur)d min)."
+                        )
+                        % {
+                            "price": price,
+                            "min": min_price,
+                            "max": max_price,
+                            "category": dict(Course.Category.choices).get(category, category),
+                            "dur": round(duration / 60),
+                        },
                     )
-                    % {
-                        "price": price,
-                        "min": min_price,
-                        "max": max_price,
-                        "category": dict(Course.Category.choices).get(category, category),
-                        "dur": round(duration / 60),
-                    },
-                )
 
             if status == Course.Status.PUBLISHED:
                 if not self.instance.pk or self.instance.lessons.count() == 0:
                     self.add_error("status", _("A course must have at least one lesson before publishing."))
+            elif status == Course.Status.PENDING:
+                if not self.instance.pk or self.instance.lessons.count() == 0:
+                    self.add_error("status", _("Add at least one lesson before submitting for review."))
         return cleaned_data
 
 

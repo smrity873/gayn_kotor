@@ -175,6 +175,25 @@ class Phase1AccountsTests(TestCase):
         # Email is still sent out
         self.assertEqual(len(mail.outbox), 1)
 
+    @override_settings(REQUIRE_EMAIL_VERIFICATION=False, DEBUG=True)
+    def test_signup_message_omits_dev_link_and_optional_verification_notice(self):
+        post_data = {
+            "first_name": "Nadia",
+            "last_name": "Begum",
+            "username": "nadia_clean_msg",
+            "email": "nadia_clean@example.com",
+            "role": User.Role.STUDENT,
+            "id_number": "100000000000199",
+            "batch": self.batch_a.pk,
+            "password1": "SecurePass123!",
+            "password2": "SecurePass123!",
+        }
+        resp = self.client.post(reverse("accounts:signup"), data=post_data, follow=True)
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "Account created successfully! Welcome to Gayn Kotor! You received 30 welcome nuts.")
+        self.assertNotContains(resp, "Dev Link")
+        self.assertNotContains(resp, "optional email verification link")
+
     @override_settings(REQUIRE_EMAIL_VERIFICATION=True)
     def test_signup_view_strict_verification_gives_zero_credits_and_no_login(self):
         post_data = {

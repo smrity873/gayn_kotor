@@ -152,24 +152,53 @@ class SellerAuthorizationTests(TestCase):
 
     @override_settings(REQUIRE_EMAIL_VERIFICATION=True)
     def test_can_sell_helper_matrix(self):
-        """PRD 7.4: Verified email plus lecturer or approved batch member."""
+        """Verified email plus student or lecturer can upload & publish courses; unverified cannot."""
         self.assertTrue(can_sell(self.lecturer))
         self.assertTrue(can_sell(self.approved_student))
-        self.assertFalse(can_sell(self.unapproved_student))
+        self.assertTrue(can_sell(self.unapproved_student))
         self.assertFalse(can_sell(self.unverified_lecturer))
 
     @override_settings(REQUIRE_EMAIL_VERIFICATION=False)
     def test_can_sell_when_verification_optional(self):
-        """When email verification is optional, unverified lecturer or approved student can sell."""
+        """When email verification is optional, active lecturers and students can sell."""
         self.assertTrue(can_sell(self.unverified_lecturer))
         self.assertTrue(can_sell(self.approved_student))
-        self.assertFalse(can_sell(self.unapproved_student))
+        self.assertTrue(can_sell(self.unapproved_student))
 
+    @override_settings(REQUIRE_EMAIL_VERIFICATION=True)
     def test_unauthorized_user_cannot_create_course(self):
         client = Client()
-        client.force_login(self.unapproved_student)
+        client.force_login(self.unverified_lecturer)
         resp = client.get(reverse("courses:course_create"))
         self.assertEqual(resp.status_code, 403)
+
+    def test_student_can_create_lesson_and_publish_course(self):
+        client = Client()
+        client.force_login(self.unapproved_student)
+        resp_create = client.post(
+            reverse("courses:course_create"),
+            {
+                "title": "Student Peer Course",
+                "description": "Peer-taught Python course",
+                "category": Course.Category.ACADEMIC,
+                "price": "50.00",
+                "status": Course.Status.DRAFT,
+            },
+        )
+        course = Course.objects.get(title="Student Peer Course")
+        self.assertRedirects(resp_create, reverse("courses:course_edit", args=[course.pk]))
+
+        Lesson.objects.create(
+            course=course,
+            title="Intro Lesson",
+            order=1,
+            video_file=sample_mp4_file("student_intro.mp4"),
+            duration_seconds=120,
+        )
+        resp_pub = client.post(reverse("courses:course_publish_toggle", args=[course.pk]), follow=True)
+        self.assertRedirects(resp_pub, reverse("courses:course_edit", args=[course.pk]))
+        course.refresh_from_db()
+        self.assertEqual(course.status, Course.Status.PUBLISHED)
 
     def test_seller_cannot_buy_own_course(self):
         course = Course.objects.create(
@@ -596,4 +625,124 @@ class LessonS3UrlAndPlaybackTests(TestCase):
         self.assertEqual(lesson.duration_seconds, 75)
         self.assertEqual(lesson.duration_display, "1m 15s")
         self.assertEqual(lesson.duration_minutes, 1)
+
+
+class CourseReviewWorkflowTests(TestCase):
+    def setUp(self):
+        self.student = make_student(username="rev_student", batch=None)
+        self.other_student = make_student(username="rev_other_student", batch=None)
+        self.teacher = make_lecturer(username="rev_teacher")
+        self.staff_admin = User.objects.create_user(
+            username="rev_admin",
+            email="rev_admin@example.com",
+            password="Pass1234!",
+            id_number="ADM-REV1",
+            is_staff=True,
+        )
+        self.course = Course.objects.create(
+            instructor=self.student,
+            title="RentNest Walkthrough Course",
+            description="Complete walkthrough",
+            category=Course.Category.ACADEMIC,
+            price=Decimal("50.00"),
+            status=Course.Status.DRAFT,
+            total_duration_seconds=36000,
+        )
+        self.lesson = Lesson.objects.create(
+            course=self.course,
+            title="Lesson 1",
+            order=1,
+            video_url="https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+            duration_seconds=36000,
+        )
+        self.client = Client()
+
+    def test_permissions_and_teacher_admin_review_visibility(self):
+        self.client.force_login(self.student)
+        self.assertEqual(self.client.get(reverse("courses:review_list")).status_code, 403)
+
+        self.client.force_login(self.teacher)
+        resp_t = self.client.get(reverse("courses:review_list"))
+        self.assertEqual(resp_t.status_code, 200)
+        self.assertContains(resp_t, "RentNest Walkthrough Course")
+
+        self.client.force_login(self.staff_admin)
+        resp_a = self.client.get(reverse("courses:review_list"))
+        self.assertEqual(resp_a.status_code, 200)
+        self.assertContains(resp_a, "RentNest Walkthrough Course")
+
+    def test_submit_for_review_and_teacher_approve_publishes_with_reward(self):
+        from credits.services import get_balance
+
+        # Direct publish with out-of-range price keeps draft and displays guidance
+        self.client.force_login(self.student)
+        resp_direct = self.client.post(
+            reverse("courses:course_publish_toggle", args=[self.course.id]),
+            {"action": "publish"},
+            follow=True,
+        )
+        self.assertEqual(resp_direct.status_code, 200)
+        self.course.refresh_from_db()
+        self.assertEqual(self.course.status, Course.Status.DRAFT)
+        self.assertContains(resp_direct, "Submit for Review")
+
+        # Student submits course for teacher/admin review
+        resp_submit = self.client.post(
+            reverse("courses:course_publish_toggle", args=[self.course.id]),
+            {"action": "submit_review"},
+        )
+        self.assertRedirects(resp_submit, reverse("courses:course_edit", args=[self.course.id]))
+        self.course.refresh_from_db()
+        self.assertEqual(self.course.status, Course.Status.PENDING)
+
+        # Unprivileged student still cannot preview pending course
+        self.client.force_login(self.other_student)
+        self.assertEqual(self.client.get(reverse("courses:course_detail", args=[self.course.id])).status_code, 404)
+
+        # Teacher previews, watches, and approves course
+        bal_before = get_balance(self.student)
+        self.client.force_login(self.teacher)
+        self.assertEqual(self.client.get(reverse("courses:course_detail", args=[self.course.id])).status_code, 200)
+        self.assertEqual(self.client.get(reverse("courses:course_learn", args=[self.course.id])).status_code, 200)
+
+        resp_approve = self.client.post(
+            reverse("courses:review_action", args=[self.course.id]),
+            {"action": "approve"},
+        )
+        self.assertRedirects(resp_approve, reverse("courses:review_list"))
+        self.course.refresh_from_db()
+        self.assertEqual(self.course.status, Course.Status.PUBLISHED)
+        self.assertEqual(self.course.reviewed_by, self.teacher)
+        self.assertEqual(get_balance(self.student), bal_before + 20)
+
+    def test_admin_can_reject_course_with_reason(self):
+        self.course.status = Course.Status.PENDING
+        self.course.save(update_fields=["status"])
+
+        self.client.force_login(self.staff_admin)
+        resp_rej = self.client.post(
+            reverse("courses:review_action", args=[self.course.id]),
+            {"action": "reject", "reason": "Audio quality too low"},
+        )
+        self.assertRedirects(resp_rej, reverse("courses:review_list"))
+        self.course.refresh_from_db()
+        self.assertEqual(self.course.status, Course.Status.REJECTED)
+        self.assertEqual(self.course.rejection_reason, "Audio quality too low")
+        self.assertEqual(self.course.reviewed_by, self.staff_admin)
+
+    def test_youtube_thumbnail_fallback_and_custom_thumbnail_precedence(self):
+        # No uploaded thumbnail on self.course -> falls back to lesson's YouTube thumbnail
+        self.assertEqual(
+            self.course.get_thumbnail_url(),
+            "https://img.youtube.com/vi/dQw4w9WgXcQ/hqdefault.jpg",
+        )
+        self.client.force_login(self.student)
+        resp_detail = self.client.get(reverse("courses:course_detail", args=[self.course.id]))
+        self.assertEqual(resp_detail.status_code, 200)
+        self.assertContains(resp_detail, "https://img.youtube.com/vi/dQw4w9WgXcQ/hqdefault.jpg")
+
+        # Custom uploaded thumbnail takes precedence over YouTube fallback
+        self.course.thumbnail_url = "https://example.com/custom-cover.png"
+        self.course.save(update_fields=["thumbnail_url"])
+        self.assertEqual(self.course.get_thumbnail_url(), "https://example.com/custom-cover.png")
 

@@ -25,9 +25,14 @@ from payments.services import create_order, get_gateway, get_wallet_balance
 from .forms import CourseForm, LessonForm
 from .models import Course, Lesson, CoursePurchase
 from .services import (
+    approve_and_publish_course,
     can_sell,
     check_and_update_course_on_lesson_change,
     get_allowed_price_range,
+    is_course_reviewer,
+    reject_course,
+    reviewable_courses,
+    submit_course_for_review,
     validate_course_price,
 )
 
@@ -82,6 +87,7 @@ def course_list(request):
 
     categories = Course.Category.choices
     user_can_sell = can_sell(request.user) if request.user.is_authenticated else False
+    can_review = is_course_reviewer(request.user)
 
     context = {
         "page": page,
@@ -92,6 +98,7 @@ def course_list(request):
         "selected_sort": sort,
         "categories": categories,
         "can_sell": user_can_sell,
+        "can_review_courses": can_review,
     }
     return render(request, "courses/course_list.html", context)
 
@@ -110,8 +117,12 @@ def course_detail(request, pk):
 
     is_seller = request.user.is_authenticated and request.user == course.instructor
     is_admin = request.user.is_authenticated and (request.user.is_superuser or request.user.is_staff)
+    can_review_course = is_course_reviewer(request.user) and course.status in (
+        Course.Status.PENDING,
+        Course.Status.DRAFT,
+    )
 
-    if course.status != Course.Status.PUBLISHED and not (is_seller or is_admin):
+    if course.status != Course.Status.PUBLISHED and not (is_seller or is_admin or can_review_course):
         raise Http404(_("Course not found or not published."))
 
     has_purchased = (
@@ -119,7 +130,7 @@ def course_detail(request, pk):
         and CoursePurchase.objects.filter(user=request.user, course=course, is_successful=True).exists()
     )
 
-    can_access = is_seller or has_purchased or is_admin
+    can_access = is_seller or has_purchased or is_admin or can_review_course
     lessons = course.lessons.all().order_by("order", "id")
 
     context = {
@@ -128,6 +139,7 @@ def course_detail(request, pk):
         "is_seller": is_seller,
         "has_purchased": has_purchased,
         "can_access": can_access,
+        "can_review_course": can_review_course,
     }
     return render(request, "courses/course_detail.html", context)
 
@@ -140,7 +152,7 @@ def my_courses(request):
     _check_courses_enabled()
 
     if not can_sell(request.user):
-        raise PermissionDenied(_("Only approved batch members or lecturers can publish courses."))
+        raise PermissionDenied(_("Your account must be active and verified to upload and publish courses."))
 
     courses_qs = Course.objects.filter(instructor=request.user).prefetch_related("lessons").order_by("-created_at")
 
@@ -174,7 +186,7 @@ def course_create(request):
     _check_courses_enabled()
 
     if not can_sell(request.user):
-        raise PermissionDenied(_("Only approved batch members or lecturers can publish courses."))
+        raise PermissionDenied(_("Your account must be active and verified to upload and publish courses."))
 
     if request.method == "POST":
         form = CourseForm(request.POST, request.FILES)
@@ -207,17 +219,32 @@ def course_edit(request, pk):
     if course.instructor != request.user and not (request.user.is_superuser or request.user.is_staff):
         raise PermissionDenied(_("You cannot edit this course."))
 
-    if course.status == Course.Status.PUBLISHED:
-        messages.error(request, _("Published courses cannot be updated or modified by any role."))
-        return redirect("courses:course_detail", pk=course.pk)
     if course.status == Course.Status.REJECTED:
         messages.error(request, _("Rejected courses cannot be updated or resubmitted."))
         return redirect("courses:my_courses")
 
     if request.method == "POST":
+        prev_status = course.status
         form = CourseForm(request.POST, request.FILES, instance=course)
         if form.is_valid():
-            form.save()
+            saved = form.save(commit=False)
+            if saved.status == Course.Status.PUBLISHED and prev_status != Course.Status.PUBLISHED:
+                saved.save()
+                reward_nuts = approve_and_publish_course(saved)
+                if reward_nuts > 0:
+                    messages.success(
+                        request,
+                        _("Course saved and published! You earned %(nuts)d nuts!") % {"nuts": reward_nuts},
+                    )
+                else:
+                    messages.success(request, _("Course saved and published!"))
+                return redirect("courses:course_detail", pk=saved.pk)
+            if saved.status == Course.Status.PENDING and prev_status != Course.Status.PENDING:
+                saved.save()
+                submit_course_for_review(saved)
+                messages.success(request, _("Course details saved and submitted for Teacher/Admin review."))
+                return redirect("courses:course_edit", pk=saved.pk)
+            saved.save()
             messages.success(request, _("Course details saved successfully."))
             return redirect("courses:course_edit", pk=course.pk)
     else:
@@ -225,6 +252,7 @@ def course_edit(request, pk):
 
     lessons = course.lessons.all().order_by("order", "id")
     min_price, max_price = get_allowed_price_range(course.category, course.total_duration_seconds)
+    price_out_of_range = course.price < min_price or course.price > max_price
 
     context = {
         "course": course,
@@ -232,6 +260,7 @@ def course_edit(request, pk):
         "lessons": lessons,
         "min_price": min_price,
         "max_price": max_price,
+        "price_out_of_range": price_out_of_range,
         "is_new": False,
     }
     return render(request, "courses/course_edit.html", context)
@@ -241,7 +270,8 @@ def course_edit(request, pk):
 @require_POST
 def course_publish_toggle(request, pk):
     """
-    PRD 7.2 & 7.5: Toggle publish status with strict pricing rule validation.
+    PRD 7.2 & 7.5: Publish course directly (when pricing rule fits),
+    or submit a course for Teacher/Admin review.
     """
     _check_courses_enabled()
 
@@ -249,36 +279,33 @@ def course_publish_toggle(request, pk):
     if course.instructor != request.user and not (request.user.is_superuser or request.user.is_staff):
         raise PermissionDenied(_("You cannot publish this course."))
 
-    if course.status == Course.Status.PUBLISHED:
-        messages.error(request, _("Published courses cannot be updated, unpublished, or modified."))
-        return redirect("courses:course_detail", pk=course.pk)
     if course.status == Course.Status.REJECTED:
         messages.error(request, _("Rejected courses cannot be updated or resubmitted."))
         return redirect("courses:my_courses")
 
-    if course.status == Course.Status.DRAFT:
+    action = request.POST.get("action", "publish")
+    if action == "submit_review":
+        try:
+            submit_course_for_review(course)
+            messages.success(request, _("Your course has been submitted for Teacher and Admin review."))
+        except ValidationError as e:
+            messages.error(request, e.message if hasattr(e, "message") else str(e))
+        return redirect("courses:course_edit", pk=course.pk)
+
+    if action == "revert_draft" or (action == "publish" and course.status == Course.Status.PENDING and not is_course_reviewer(request.user)):
+        course.status = Course.Status.DRAFT
+        course.save(update_fields=["status", "updated_at"])
+        messages.info(request, _("Course moved back to draft."))
+        return redirect("courses:course_edit", pk=course.pk)
+
+    if course.status in (Course.Status.DRAFT, Course.Status.PENDING):
         if course.lessons.count() == 0:
             messages.error(request, _("A course must have at least one lesson before publishing."))
             return redirect("courses:course_edit", pk=course.pk)
 
         try:
             validate_course_price(course)
-            course.status = Course.Status.PUBLISHED
-            reward_nuts = 0
-            if not course.reward_paid:
-                course.reward_paid = True
-                publish_reward = getattr(settings, "COURSE_PUBLISH_REWARD", 20)
-                from credits.models import CreditLedger
-                from credits.services import add_entry
-                add_entry(
-                    course.instructor,
-                    publish_reward,
-                    CreditLedger.Reason.COURSE_PUBLISH,
-                    f"Course published: {course.title}",
-                    notify=True,
-                )
-                reward_nuts = publish_reward
-            course.save(update_fields=["status", "reward_paid", "updated_at"])
+            reward_nuts = approve_and_publish_course(course)
             if reward_nuts > 0:
                 messages.success(
                     request,
@@ -288,13 +315,81 @@ def course_publish_toggle(request, pk):
             else:
                 messages.success(request, _("Congratulations! Your course is now published and available in the catalog."))
         except ValidationError as e:
-            messages.error(request, e.message if hasattr(e, "message") else str(e))
+            min_price, max_price = get_allowed_price_range(course.category, course.total_duration_seconds)
+            messages.error(
+                request,
+                _(
+                    "Cannot publish directly yet: %(err)s Update your price to ৳%(min)s – ৳%(max)s BDT below, or click 'Submit for Review' so a Teacher or Admin can approve and publish it."
+                )
+                % {"err": e.message if hasattr(e, "message") else str(e), "min": min_price, "max": max_price},
+            )
     else:
         course.status = Course.Status.DRAFT
         course.save(update_fields=["status", "updated_at"])
         messages.info(request, _("Course moved back to draft."))
 
     return redirect("courses:course_edit", pk=course.pk)
+
+
+@login_required
+def course_review_list(request):
+    """Course review queue for Teachers (lecturers) and Admins."""
+    _check_courses_enabled()
+    if not is_course_reviewer(request.user):
+        raise PermissionDenied(_("Only teachers and administrators can review courses."))
+
+    courses_qs = reviewable_courses()
+    items = []
+    for c in courses_qs:
+        min_p, max_p = get_allowed_price_range(c.category, c.total_duration_seconds)
+        items.append({
+            "course": c,
+            "min_price": min_p,
+            "max_price": max_p,
+            "price_in_range": (min_p <= c.price <= max_p),
+            "lesson_count": c.lessons.count(),
+        })
+
+    return render(request, "courses/review_list.html", {"items": items})
+
+
+@login_required
+@require_POST
+def course_review_action(request, pk):
+    """Approve & publish or reject a course under review (Teachers and Admins)."""
+    _check_courses_enabled()
+    if not is_course_reviewer(request.user):
+        raise PermissionDenied(_("Only teachers and administrators can review courses."))
+
+    course = get_object_or_404(Course.objects.select_related("instructor"), pk=pk)
+    if course.status == Course.Status.PUBLISHED:
+        messages.info(request, _("This course is already published."))
+        return redirect("courses:review_list")
+    if course.status == Course.Status.REJECTED:
+        messages.info(request, _("This course was already rejected."))
+        return redirect("courses:review_list")
+
+    action = request.POST.get("action")
+    try:
+        if action == "approve":
+            reward_nuts = approve_and_publish_course(course, reviewer=request.user)
+            msg = _('Course "%(title)s" approved and published!') % {"title": course.title}
+            if reward_nuts > 0:
+                msg += f" Creator earned {reward_nuts} nuts."
+            messages.success(request, msg)
+        elif action == "reject":
+            reason = request.POST.get("reason", "").strip()
+            reject_course(course, reviewer=request.user, reason=reason)
+            messages.info(request, _('Course "%(title)s" rejected.') % {"title": course.title})
+        else:
+            messages.error(request, _("Invalid review action."))
+    except ValidationError as e:
+        messages.error(request, e.message if hasattr(e, "message") else str(e))
+
+    next_url = request.POST.get("next")
+    if next_url and next_url.startswith("/"):
+        return redirect(next_url)
+    return redirect("courses:review_list")
 
 
 @login_required
@@ -308,8 +403,6 @@ def lesson_create(request, course_pk):
     if course.instructor != request.user and not (request.user.is_superuser or request.user.is_staff):
         raise PermissionDenied(_("You cannot add lessons to this course."))
 
-    if course.status == Course.Status.PUBLISHED:
-        raise PermissionDenied(_("Lessons cannot be added to a published course."))
     if course.status == Course.Status.REJECTED:
         raise PermissionDenied(_("Lessons cannot be added to a rejected course."))
 
@@ -340,8 +433,6 @@ def lesson_edit(request, pk):
     if course.instructor != request.user and not (request.user.is_superuser or request.user.is_staff):
         raise PermissionDenied(_("You cannot edit this lesson."))
 
-    if course.status == Course.Status.PUBLISHED:
-        raise PermissionDenied(_("Lessons belonging to a published course cannot be updated."))
     if course.status == Course.Status.REJECTED:
         raise PermissionDenied(_("Lessons belonging to a rejected course cannot be updated."))
 
@@ -378,8 +469,6 @@ def lesson_delete(request, pk):
     if course.instructor != request.user and not (request.user.is_superuser or request.user.is_staff):
         raise PermissionDenied(_("You cannot delete this lesson."))
 
-    if course.status == Course.Status.PUBLISHED:
-        raise PermissionDenied(_("Lessons belonging to a published course cannot be deleted."))
     if course.status == Course.Status.REJECTED:
         raise PermissionDenied(_("Lessons belonging to a rejected course cannot be deleted."))
 
@@ -450,11 +539,15 @@ def course_learn(request, pk):
 
     is_seller = request.user == course.instructor
     is_admin = request.user.is_superuser or request.user.is_staff
+    can_review = is_course_reviewer(request.user) and course.status in (
+        Course.Status.PENDING,
+        Course.Status.DRAFT,
+    )
     has_purchased = CoursePurchase.objects.filter(
         user=request.user, course=course, is_successful=True
     ).exists()
 
-    if not (is_seller or is_admin or has_purchased):
+    if not (is_seller or is_admin or has_purchased or can_review):
         raise PermissionDenied(_("You must purchase this course before accessing the lessons."))
 
     lessons = list(course.lessons.all().order_by("order", "id"))
@@ -555,7 +648,15 @@ def lesson_stream(request, pk):
     if lesson.is_free_preview:
         can_stream = True
     elif request.user.is_authenticated:
-        if request.user.is_superuser or request.user.is_staff or request.user == course.instructor:
+        if (
+            request.user.is_superuser
+            or request.user.is_staff
+            or request.user == course.instructor
+            or (
+                is_course_reviewer(request.user)
+                and course.status in (Course.Status.PENDING, Course.Status.DRAFT)
+            )
+        ):
             can_stream = True
         elif CoursePurchase.objects.filter(user=request.user, course=course, is_successful=True).exists():
             can_stream = True

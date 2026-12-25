@@ -8,7 +8,7 @@
     </a>
 
     <!-- Search bar (large screens only) -->
-    <form action="{% url 'notes:list' %}" method="get" class="ml-2 hidden w-full max-w-sm lg:block">
+    <form action="{% url 'notes:list' %}" method="get" class="ml-2 hidden min-w-0 flex-1 max-w-xs lg:block xl:max-w-sm">
       <div class="relative">
         <input type="search" name="q" placeholder="Search notes, courses, skills..."
           class="w-full rounded-full border border-green-200 bg-green-50 py-2.5 pl-5 pr-14 text-sm text-green-900 placeholder-green-900/50 outline-none transition focus:border-green-500 focus:ring-2 focus:ring-green-500/30 dark:border-green-800 dark:bg-green-900/40 dark:text-green-50 dark:placeholder-green-100/50" />
@@ -19,20 +19,20 @@
     </form>
 
     <!-- Menu links (large screens only) -->
-    <div class="hidden items-center gap-1 lg:flex">
+    <div class="hidden shrink-0 items-center gap-0.5 lg:flex xl:gap-1">
       {% if user.is_authenticated %}
-      <a href="{% url 'core:dashboard' %}" class="rounded-full px-4 py-2 font-medium text-green-800 transition hover:bg-green-50 hover:text-green-600 dark:text-green-100 dark:hover:bg-green-900/50 dark:hover:text-green-400">Dashboard</a>
+      <a href="{% url 'core:dashboard' %}" class="whitespace-nowrap rounded-full px-3 py-2 text-sm font-medium text-green-800 transition hover:bg-green-50 hover:text-green-600 dark:text-green-100 dark:hover:bg-green-900/50 dark:hover:text-green-400 xl:px-4 xl:text-base">Dashboard</a>
       {% endif %}
-      <a href="{% url 'notes:list' %}" class="rounded-full px-4 py-2 font-medium text-green-800 transition hover:bg-green-50 hover:text-green-600 dark:text-green-100 dark:hover:bg-green-900/50 dark:hover:text-green-400">Notes</a>
+      <a href="{% url 'notes:list' %}" class="whitespace-nowrap rounded-full px-3 py-2 text-sm font-medium text-green-800 transition hover:bg-green-50 hover:text-green-600 dark:text-green-100 dark:hover:bg-green-900/50 dark:hover:text-green-400 xl:px-4 xl:text-base">Notes</a>
       {% if ENABLE_VIDEO_COURSES %}
-      <a href="{% url 'courses:course_list' %}" class="rounded-full px-4 py-2 font-medium text-green-800 transition hover:bg-green-50 hover:text-green-600 dark:text-green-100 dark:hover:bg-green-900/50 dark:hover:text-green-400">Courses</a>
+      <a href="{% url 'courses:course_list' %}" class="whitespace-nowrap rounded-full px-3 py-2 text-sm font-medium text-green-800 transition hover:bg-green-50 hover:text-green-600 dark:text-green-100 dark:hover:bg-green-900/50 dark:hover:text-green-400 xl:px-4 xl:text-base">Courses</a>
       {% endif %}
-      <a href="{% url 'swaps:list' %}" class="rounded-full px-4 py-2 font-medium text-green-800 transition hover:bg-green-50 hover:text-green-600 dark:text-green-100 dark:hover:bg-green-900/50 dark:hover:text-green-400">Skill Swap</a>
-      <a href="{% url 'campus:role_requests' %}" class="rounded-full px-4 py-2 font-medium text-green-800 transition hover:bg-green-50 hover:text-green-600 dark:text-green-100 dark:hover:bg-green-900/50 dark:hover:text-green-400">Role Requests</a>
+      <a href="{% url 'swaps:list' %}" class="whitespace-nowrap rounded-full px-3 py-2 text-sm font-medium text-green-800 transition hover:bg-green-50 hover:text-green-600 dark:text-green-100 dark:hover:bg-green-900/50 dark:hover:text-green-400 xl:px-4 xl:text-base">Skill Swap</a>
+      <a href="{% url 'campus:role_requests' %}" class="whitespace-nowrap rounded-full px-3 py-2 text-sm font-medium text-green-800 transition hover:bg-green-50 hover:text-green-600 dark:text-green-100 dark:hover:bg-green-900/50 dark:hover:text-green-400 xl:px-4 xl:text-base">Role Requests</a>
     </div>
 
     <!-- Right side -->
-    <div class="ml-auto flex items-center gap-1.5 sm:gap-2">
+    <div class="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
 
       <!-- Search icon (medium and small screens) -->
       <button onclick="toggleSearch()" aria-label="Search" class="flex h-8 w-8 items-center justify-center rounded-full bg-green-600 text-white transition hover:bg-green-700 sm:h-10 sm:w-10 lg:hidden">
@@ -204,6 +204,12 @@
     <a href="{% url 'swaps:list' %}?tab=my_sessions" class="mb-2 block rounded-full border border-green-600 py-2.5 text-center font-semibold text-green-700 transition hover:bg-green-50 dark:border-green-400 dark:text-green-300 dark:hover:bg-green-900/50">My Swaps</a>
     <a href="{% url 'notes:upload' %}" class="mb-2 block rounded-full border border-green-600 py-2.5 text-center font-semibold text-green-700 transition hover:bg-green-50 dark:border-green-400 dark:text-green-300 dark:hover:bg-green-900/50">Upload a note</a>
     <a href="{% url 'campus:role_requests' %}" class="mb-2 block rounded-full border border-blue-600 py-2.5 text-center font-semibold text-blue-700 transition hover:bg-blue-50 dark:border-blue-400 dark:text-blue-300 dark:hover:bg-blue-900/40">Role & CR Requests</a>
+
+    {% if ENABLE_VIDEO_COURSES %}
+    {% if user.is_admin or user.role == 'lecturer' %}
+    <a href="{% url 'courses:review_list' %}" class="mb-2 block rounded-full border border-blue-600 py-2.5 text-center font-semibold text-blue-700 transition hover:bg-blue-50 dark:border-blue-400 dark:text-blue-300 dark:hover:bg-blue-900/40">Review Courses</a>
+    {% endif %}
+    {% endif %}
 
     {% if user.is_superuser or user.is_staff or user.class_teacher_of.exists or user.membership.is_cr %}
     {% if user.is_admin or user.class_teacher_of.exists or user.membership.is_cr %}

@@ -33,6 +33,7 @@ def home(request):
         latest_courses = list(
             Course.objects.filter(status=Course.Status.PUBLISHED)
             .select_related("instructor")
+            .prefetch_related("lessons")
             .order_by("-created_at")[:4]
         )
 

@@ -14,14 +14,21 @@
                 Peer-led and lecturer-taught courses designed for your academic and practical success.
             </p>
         </div>
-        {% if can_sell %}
-        <div class="flex items-center gap-3">
+        {% if can_sell or can_review_courses %}
+        <div class="flex flex-wrap items-center gap-3">
+            {% if can_review_courses %}
+            <a href="{% url 'courses:review_list' %}" class="rounded-xl border border-blue-500/40 bg-blue-50 px-4 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-600 hover:text-white transition dark:border-blue-400/40 dark:bg-blue-950/30 dark:text-blue-300">
+                Review Courses
+            </a>
+            {% endif %}
+            {% if can_sell %}
             <a href="{% url 'courses:my_courses' %}" class="rounded-xl border border-fern/30 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-canvas-dark/5 dark:text-gray-200 dark:border-fern-dark">
                 My Courses & Earnings
             </a>
             <a href="{% url 'courses:course_create' %}" class="rounded-xl bg-forest px-5 py-2 text-sm font-bold text-white shadow-md hover:bg-forest-deep transition">
                 + Create Course
             </a>
+            {% endif %}
         </div>
         {% endif %}
     </div>
